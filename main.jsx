@@ -57,6 +57,7 @@ function App() {
     [resource, url] = useState(""),
     [clientId, client] = useState(""),
     [persist, save] = useState(false);
+  const [forget, setForget] = useState(false);
   const [dailyTime, setDailyTime] = useState("09:00");
   useEffect(() => {
     setDailyTime(data.dailyTime || "09:00");
@@ -143,7 +144,13 @@ function App() {
             <p>检查 MCP 授权、刷新策略与令牌轮换</p>
           </div>
           {s ? (
-            <button disabled={locked} onClick={() => open("disconnect")}>
+            <button
+              disabled={locked}
+              onClick={() => {
+                setForget(false);
+                open("disconnect");
+              }}
+            >
               <Power />
               断开连接
             </button>
@@ -257,6 +264,12 @@ function App() {
                 </div>
               </div>
               <div className="actions">
+                {!s.demo && !data.persist && (
+                  <button disabled={locked} onClick={() => act("saveSession")}>
+                    <KeyRound />
+                    存入系统钥匙串
+                  </button>
+                )}
                 <button
                   className="primary"
                   disabled={locked}
@@ -569,11 +582,21 @@ function App() {
               <>
                 <p>
                   {dialog === "disconnect"
-                    ? "清除本地会话和本次保存的钥匙串记录。服务端授权不会撤销。"
+                    ? "停止自动任务并断开本地连接。已保存的会话可以在同一端口恢复。"
                     : dialog === "chain"
                       ? "每轮都会签发新令牌并执行一次只读调用。失败时停止。"
                       : "此测试会重复使用同一个刷新令牌。部分服务会撤销整个授权，请仅用于独立测试账号。测试后还会验证下一次刷新。"}
                 </p>
+                {dialog === "disconnect" && data.persist && (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={forget}
+                      onChange={(e) => setForget(e.target.checked)}
+                    />
+                    同时删除当前端口保存的会话
+                  </label>
+                )}
                 {dialog === "chain" && (
                   <select
                     aria-label="轮换次数"
@@ -588,7 +611,9 @@ function App() {
                   <button
                     disabled={locked}
                     className="primary"
-                    onClick={() => act(dialog, { confirm: true, count })}
+                    onClick={() =>
+                      act(dialog, { confirm: true, count, forget })
+                    }
                   >
                     {locked
                       ? "处理中…"

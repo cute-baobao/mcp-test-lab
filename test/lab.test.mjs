@@ -71,7 +71,7 @@ test("invalid grant pauses scheduling without a retry loop", async (t) => {
   assert.equal(l.mode, "manual");
   assert.equal(l.next, 0);
 });
-test("vault stores the latest rotation and clears on disconnect", async (t) => {
+test("saves an active session, restores the latest rotation, and only deletes on request", async (t) => {
   const { s } = await setup(t);
   let stored;
   const vault = {
@@ -87,12 +87,35 @@ test("vault stores the latest rotation and clears on disconnect", async (t) => {
       resource: "https://example.org/mcp",
       token: "https://example.org/oauth/token",
     },
-    true,
+    false,
   );
+  assert.equal(stored, undefined);
+  await l.enablePersistence();
+  assert.equal(l.view().persist, true);
   await l.accept(await renew(s));
   const b = new Lab(vault);
   await b.restore();
   assert.equal(b.session.rt, l.session.rt);
   await b.disconnect();
+  assert.equal(b.session, null);
+  await b.restore();
+  assert.equal(b.session.rt, l.session.rt);
+  await b.disconnect({ forget: true });
   assert.equal(stored, null);
+});
+
+test("a failed vault write keeps the active session available for retry", async (t) => {
+  const { l, s } = await setup(t);
+  await l.disconnect();
+  l.vault = {
+    setPassword: () => {
+      throw Error("denied");
+    },
+  };
+  await assert.rejects(
+    l.connect({ ...s, demo: false }, true),
+    /钥匙串写入失败/,
+  );
+  assert.equal(l.view().persist, false);
+  assert(l.session);
 });

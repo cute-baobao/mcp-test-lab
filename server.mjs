@@ -38,8 +38,9 @@ const state = () => ({ ...lab.view(), pending: !!pending, callback });
 async function act(a) {
   if (a.action === "disconnect") {
     pending = null;
-    return lab.disconnect();
+    return lab.disconnect({ forget: a.forget === true });
   }
+  if (a.action === "saveSession") return lab.enablePersistence();
   if (a.action === "cancel") {
     pending = null;
     return;

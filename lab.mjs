@@ -77,23 +77,39 @@ export class Lab {
   async save() {
     if (!this.persist) return;
     try {
+      await this.writeVault();
+    } catch (error) {
+      this.persist = false;
+      throw error;
+    }
+  }
+  async writeVault() {
+    try {
       await this.vault.setPassword(JSON.stringify(this.session));
     } catch {
-      throw new Notice("钥匙串写入失败，新凭证仅在内存中。请勿恢复旧记录");
+      throw new Notice(
+        "钥匙串写入失败，当前凭证仍在内存中。请检查钥匙串权限后重试保存",
+      );
     }
+  }
+  async enablePersistence() {
+    check(this.session && !this.session.demo, "请先连接真实 HyNote 服务");
+    await this.writeVault();
+    this.persist = true;
+    this.saveDaily();
+    this.log("钥匙串", "当前会话已保存，可在同一端口恢复");
   }
   async connect(s, persist = false) {
     check(!this.session, "请先断开当前连接");
     this.session = s;
-    this.persist = persist && !s.demo;
+    this.persist = false;
     this.log(
       "授权",
       s.demo
         ? "模拟授权成功 · 访问令牌有效期 45 秒"
         : "已获得独立授权 · " + s.scope,
     );
-    await this.save();
-    this.saveDaily();
+    if (persist && !s.demo) await this.enablePersistence();
   }
   saveDaily() {
     if (!this.persist || !this.session || !this.store) return;
@@ -114,7 +130,7 @@ export class Lab {
   async restore(config = this.store?.read()) {
     check(!this.session, "请先断开当前连接");
     const data = await this.vault.getPassword();
-    check(data, "钥匙串没有已保存的会话");
+    check(data, "当前端口没有已保存的会话。连接 HyNote 后可存入系统钥匙串");
     const s = JSON.parse(data);
     check(
       !s.demo &&
@@ -127,13 +143,11 @@ export class Lab {
     if (config?.owner === owner(s)) {
       this.dailyTime = config.time;
       this.lastDay = config.last;
-      this.history = config.history
-        .slice(0, 30)
-        .map((row) => ({
-          ...row,
-          refresh: row.refresh === "检查中" ? "中断" : row.refresh,
-          list: row.list === "检查中" ? "中断" : row.list,
-        }));
+      this.history = config.history.slice(0, 30).map((row) => ({
+        ...row,
+        refresh: row.refresh === "检查中" ? "中断" : row.refresh,
+        list: row.list === "检查中" ? "中断" : row.list,
+      }));
       if (config.enabled) {
         this.mode = "daily";
         this.next = due(
@@ -148,17 +162,23 @@ export class Lab {
     this.persist = true;
     this.log("恢复", "已载入钥匙串会话，请验证连接");
   }
-  async disconnect() {
+  async disconnect({ forget = false } = {}) {
     this.mode = "manual";
     this.next = 0;
     this.saveDaily();
-    if (this.persist) await this.vault.deleteCredential();
+    if (forget) await this.vault.deleteCredential();
     this.history = [];
     this.lastDay = null;
     this.dailyTime = "09:00";
     this.session = null;
     this.persist = false;
-    this.log("断开", "本地会话已清除，未撤销服务端授权", "info");
+    this.log(
+      "断开",
+      forget
+        ? "当前端口的钥匙串记录已清除"
+        : "本地连接已断开，已保存的会话仍可恢复",
+      "info",
+    );
   }
   schedule() {
     if (this.mode === "daily") return;
