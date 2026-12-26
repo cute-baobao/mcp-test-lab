@@ -12,7 +12,15 @@ A local, open-source **MCP inspector and test client** for the Model Context Pro
 
 ## Quick start
 
-Use Node.js **22.12+** and npm. If you use nvm, run `nvm install` in the repository first.
+Use [Node.js](https://nodejs.org/) **22.12+**, npm and Git. To launch from GitHub without a manual checkout, run the following. On first use npm fetches the source and runs the build in a temporary directory.
+
+```sh
+npx github:cute-baobao/mcp-test-lab
+```
+
+Add `--port 47833` if the default port is busy or `--no-open` to skip launching a browser. With npx the `lab-stdio` example is built in. Use `--config ./servers.local.json` for your own profiles. Daily check state lives under `~/.mcp-test-lab/.state/`.
+
+Alternatively, run from a local checkout.
 
 ```sh
 git clone https://github.com/cute-baobao/mcp-test-lab.git

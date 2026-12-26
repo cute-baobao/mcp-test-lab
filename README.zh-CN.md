@@ -12,7 +12,15 @@
 
 ## 快速开始
 
-需要 Node.js **22.12 或更新版本**和 npm。使用 nvm 时可先在项目目录运行 `nvm install`。
+需要 [Node.js](https://nodejs.org/) **22.12 或更新版本**、npm 和 Git。可以直接从 GitHub 启动，无需手动克隆仓库。首次启动时 npm 会在临时目录下载源码、安装构建依赖并生成界面。
+
+```sh
+npx github:cute-baobao/mcp-test-lab
+```
+
+端口已被占用时加 `--port 47833`。可用 `--no-open` 关闭自动打开浏览器。通过 npx 启动时，stdio 示例 `lab-stdio` 已内置，自己的配置可用 `--config ./servers.local.json` 指定。每日巡检状态保存在 `~/.mcp-test-lab/.state/`。
+
+也可以手动从源码运行。
 
 ```sh
 git clone https://github.com/cute-baobao/mcp-test-lab.git

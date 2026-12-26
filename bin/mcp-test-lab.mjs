@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 
@@ -58,6 +58,16 @@ async function main() {
     "Choose a port from 1 to 65535.",
   );
   port = Number(value);
+  const built = await access(
+    new URL("../dist/index.html", import.meta.url),
+  ).then(
+    () => true,
+    () => false,
+  );
+  check(
+    built,
+    "Missing browser assets. Reinstall the packaged build or run npm ci and npm run build in the source checkout.",
+  );
   const { labHome, installedProfiles } = await import("../profiles.mjs");
   const profiles = await installedProfiles(values.config);
   const { launch } = await import("../server.mjs");

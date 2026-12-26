@@ -62,7 +62,7 @@
     "build": "vite build",
     "start": "npm run build && node server.mjs",
     "check": "prettier --check . && npm test && npm run build",
-    "prepack": "npm run build",
+    "prepare": "npm run build",
     "test:package": "node scripts/test-package.mjs"
   },
   "dependencies": {
