@@ -1,19 +1,8 @@
-import { randomBytes, createHash } from "node:crypto";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { check, endpoint, hash, random } from "./common.mjs";
+export { check, fp, hash, Notice, random, safe } from "./common.mjs";
+export { probe } from "./mcp.mjs";
 
-export const random = () => randomBytes(32).toString("base64url");
-export const hash = (s) => createHash("sha256").update(s).digest("base64url");
-export const fp = (s) =>
-  s ? createHash("sha256").update(s).digest("hex").slice(0, 12) : null;
-export class Notice extends Error {}
-export function check(ok, msg) {
-  if (!ok) throw new Notice(msg);
-}
-export const safe = (e) =>
-  e instanceof Notice ? e.message : "请求失败，请检查网络、证书和服务地址。";
-
-export async function json(url, body, form = false) {
+async function json(url, body, form = false) {
   const r = await fetch(url, {
     redirect: "error",
     signal: AbortSignal.timeout(15000),
@@ -45,44 +34,90 @@ export async function json(url, body, form = false) {
     : null;
   return { status: r.status, data, code };
 }
+
+const canonical = (url) => url.href.replace(/\/$/, "");
+
+async function getIssuer(resource, trusted) {
+  if (trusted?.trim()) return endpoint(trusted);
+  const path = resource.pathname.replace(/\/$/, "");
+  for (const suffix of new Set([path, ""])) {
+    const r = await json(
+      resource.origin + "/.well-known/oauth-protected-resource" + suffix,
+    );
+    if (r.status !== 200 || !r.data?.authorization_servers?.length) continue;
+    if (r.data.resource)
+      check(
+        canonical(endpoint(r.data.resource)) === canonical(resource),
+        "OAuth resource mismatch.",
+      );
+    const issuer = endpoint(r.data.authorization_servers[0]);
+    check(
+      issuer.origin === resource.origin,
+      "This server uses a separate OAuth issuer. Verify and enter its trusted issuer URL.",
+    );
+    return issuer;
+  }
+  return new URL(resource.origin);
+}
+
+async function metadata(issuer) {
+  const path = issuer.pathname.replace(/\/$/, "");
+  for (const url of new Set([
+    issuer.origin + "/.well-known/oauth-authorization-server" + path,
+    issuer.origin + "/.well-known/openid-configuration" + path,
+    canonical(issuer) + "/.well-known/openid-configuration",
+  ])) {
+    const { status, data } = await json(url);
+    if (status !== 200 || !data?.issuer) continue;
+    check(
+      canonical(endpoint(data.issuer)) === canonical(issuer),
+      "OAuth issuer mismatch.",
+    );
+    check(
+      !data.code_challenge_methods_supported ||
+        data.code_challenge_methods_supported.includes("S256"),
+      "OAuth issuer does not advertise PKCE S256.",
+    );
+    return data;
+  }
+  check(
+    false,
+    "OAuth metadata unavailable. Check the issuer or use a bearer token.",
+  );
+}
+
 export async function prepare(
-  { resource, clientId, scope },
+  { resource, clientId, scope, issuer: trusted, protocol = "auto" },
   callback,
   demo = false,
 ) {
-  const url = URL.parse(resource);
+  const url = endpoint(resource);
   check(
-    url &&
-      (demo || url.protocol === "https:") &&
-      !url.username &&
-      !url.password &&
-      !url.search &&
-      !url.hash &&
-      url.pathname.replace(/\/$/, "") === "/mcp",
-    "请输入完整的 HTTPS /mcp 地址",
+    ["auto", "legacy", "modern"].includes(protocol),
+    "Invalid protocol mode.",
   );
-  const origin = url.origin;
-  const { status, data: m } = await json(
-    origin + "/.well-known/oauth-authorization-server",
-  );
-  check(
-    status === 200 && m?.issuer?.replace(/\/$/, "") === origin,
-    "无法确认授权服务的 issuer",
-  );
-  const endpoint = (k) => {
-    const u = URL.parse(m[k]);
+  const issuer = await getIssuer(url, trusted);
+  const m = await metadata(issuer);
+  const field = (k) => {
     check(
-      u && u.origin === origin && !u.username && !u.password && !u.hash,
-      "授权端点缺失或与 MCP 不同源",
+      m[k],
+      k === "registration_endpoint"
+        ? "Dynamic registration unavailable. Enter a public client ID."
+        : "Missing OAuth endpoint.",
+    );
+    const u = endpoint(m[k], { query: true });
+    check(
+      u.origin === issuer.origin,
+      "OAuth endpoint must match the trusted issuer origin.",
     );
     return u.href;
   };
-  const token = endpoint("token_endpoint"),
-    auth = new URL(endpoint("authorization_endpoint"));
+  const token = field("token_endpoint"),
+    auth = new URL(field("authorization_endpoint"));
   let client = clientId?.trim();
   if (!client) {
-    const r = await json(endpoint("registration_endpoint"), {
-      client_name: "HyNote Token Lab",
+    const r = await json(field("registration_endpoint"), {
+      client_name: "MCP Test Lab",
       redirect_uris: [callback],
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
@@ -92,24 +127,28 @@ export async function prepare(
       [200, 201].includes(r.status) &&
         typeof r.data?.client_id === "string" &&
         r.data.client_id,
-      "客户端注册失败，请填写已注册的公共 Client ID",
+      "Client registration failed. Enter a registered public client ID.",
     );
     client = r.data.client_id;
   }
   const state = random(),
     verifier = random();
   const config = {
-    resource: origin + "/mcp",
+    resource: url.href,
+    issuer: m.issuer,
     client,
     token,
-    scope: scope === "list read" ? "list read" : "list",
+    scope: scope?.trim().split(/\s+/).join(" ") || "",
     demo,
+    auth: "oauth",
+    transport: "http",
+    protocol,
   };
   for (const [k, v] of Object.entries({
     response_type: "code",
     client_id: client,
     redirect_uri: callback,
-    scope: config.scope,
+    ...(config.scope ? { scope: config.scope } : {}),
     state,
     resource: config.resource,
     code_challenge: hash(verifier),
@@ -125,6 +164,7 @@ export async function prepare(
     until: Date.now() + 600000,
   };
 }
+
 export function exchange(p, code) {
   return json(
     p.config.token,
@@ -139,7 +179,9 @@ export function exchange(p, code) {
     true,
   );
 }
+
 export function renew(s, rt = s.rt) {
+  check(rt, "No refresh token. Sign in again or request offline access.");
   return json(
     s.token,
     {
@@ -151,78 +193,46 @@ export function renew(s, rt = s.rt) {
     true,
   );
 }
+
 export function pair(config, r) {
   check(
     r.status === 200,
-    "Token HTTP " + r.status + " · " + (r.code || "未签发"),
+    "Token HTTP " + r.status + " · " + (r.code || "No token issued"),
   );
   const d = r.data;
   check(
     typeof d?.access_token === "string" &&
-      d.access_token &&
-      Number.isFinite(d.expires_in) &&
-      d.expires_in > 0 &&
-      (!d.token_type || d.token_type.toLowerCase() === "bearer"),
-    "令牌响应不完整，请重新授权",
+      /^[\x21-\x7e]+$/.test(d.access_token) &&
+      (d.expires_in == null ||
+        (Number.isFinite(d.expires_in) && d.expires_in > 0)) &&
+      (!d.token_type || d.token_type.toLowerCase() === "bearer") &&
+      (d.refresh_token == null ||
+        (typeof d.refresh_token === "string" && d.refresh_token)) &&
+      (d.scope == null || typeof d.scope === "string"),
+    "Invalid token response.",
   );
-  const { resource, client, token, scope, demo } = config;
   const now = Date.now(),
-    rt = d.refresh_token ?? config.rt;
-  check(typeof rt === "string" && rt, "没有收到 Refresh Token，请检查授权配置");
+    rt = d.refresh_token ?? config.rt ?? null;
   return {
-    resource,
-    client,
-    token,
-    demo,
-    scope: d.scope ?? scope,
+    resource: config.resource,
+    issuer: config.issuer,
+    client: config.client,
+    token: config.token,
+    demo: config.demo,
+    auth: "oauth",
+    transport: "http",
+    protocol: config.protocol || "auto",
+    scope: d.scope ?? config.scope ?? "",
     at: d.access_token,
     rt,
     issued: now,
-    expires: now + d.expires_in * 1000,
-    rtExpires: d.refresh_token_expires_in
-      ? now + d.refresh_token_expires_in * 1000
-      : null,
+    expires: d.expires_in ? now + d.expires_in * 1000 : null,
+    rtExpires:
+      d.refresh_token_expires_in > 0
+        ? now + d.refresh_token_expires_in * 1000
+        : rt === config.rt
+          ? (config.rtExpires ?? null)
+          : null,
     generation: (config.generation ?? -1) + 1,
   };
-}
-
-// The transport must surface the original 401 to the selected refresh policy.
-export async function probe(s) {
-  let status = 0;
-  const client = new Client({ name: "hynote-token-lab", version: "1.0.0" });
-  const transport = new StreamableHTTPClientTransport(new URL(s.resource), {
-    fetch: async (url, init) => {
-      check(new URL(url).href === s.resource, "MCP 地址不匹配");
-      const headers = new Headers(init.headers);
-      headers.set("Authorization", "Bearer " + s.at);
-      const r = await fetch(url, {
-        ...init,
-        headers,
-        redirect: "error",
-        signal: AbortSignal.timeout(12000),
-      });
-      if (init.method === "POST") status = r.status;
-      return r;
-    },
-  });
-  try {
-    await client.connect(transport, { timeout: 15000 });
-    const result = await client.callTool(
-      { name: "list-notes", arguments: { page: 0, page_size: 1 } },
-      undefined,
-      { timeout: 15000 },
-    );
-    check(
-      !result.isError && Array.isArray(result.structuredContent?.notes),
-      "list-notes 没有返回有效列表",
-    );
-    return 200;
-  } catch (e) {
-    if (status === 401 || e.code === 401) return 401;
-    throw e instanceof Notice
-      ? e
-      : new Notice("MCP 调用失败 · HTTP " + (status || "无响应"));
-  } finally {
-    await client.close().catch(() => {});
-  }
 }

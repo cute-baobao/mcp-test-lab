@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { dirname } from "node:path";
-import { check, fp } from "./oauth.mjs";
+import { check, fp } from "./common.mjs";
 
 export function day(ms) {
   const d = new Date(ms);

@@ -5,3 +5,7 @@ dist/
 .DS_Store
 output/
 .state/
+playwright-report/
+test-results/
+coverage/
+*.local.json

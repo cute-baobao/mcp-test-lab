@@ -1,0 +1,40 @@
+[
+  {
+    "name": "First page",
+    "method": "tools/list",
+    "expect": { "equals": { "/result/tools/0/name": "calculate" } }
+  },
+  {
+    "name": "24 + 18",
+    "method": "tools/call",
+    "params": {
+      "name": "calculate",
+      "arguments": { "a": 24, "operation": "add", "b": 18 }
+    },
+    "expect": { "equals": { "/result/structuredContent/value": 42 } }
+  },
+  {
+    "name": "Tool error",
+    "method": "tools/call",
+    "params": { "name": "fail", "arguments": { "kind": "tool" } },
+    "expect": { "kind": "tool_error", "equals": { "/result/isError": true } }
+  },
+  {
+    "name": "Protocol error",
+    "method": "tools/call",
+    "params": { "name": "fail", "arguments": { "kind": "rpc" } },
+    "expect": { "kind": "rpc_error", "equals": { "/error/code": -32602 } }
+  },
+  {
+    "name": "Read resource",
+    "method": "resources/read",
+    "params": { "uri": "lab://guide" },
+    "expect": { "equals": { "/result/contents/0/mimeType": "text/plain" } }
+  },
+  {
+    "name": "Get prompt",
+    "method": "prompts/get",
+    "params": { "name": "summarize", "arguments": { "text": "Local test" } },
+    "expect": { "equals": { "/result/messages/0/role": "user" } }
+  }
+]

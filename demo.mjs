@@ -1,9 +1,12 @@
 import { createServer } from "node:http";
-import { hash, random } from "./oauth.mjs";
+import { hash, random } from "./common.mjs";
+import { demoPeer } from "./examples/demo-rpc.mjs";
 export async function demoServer(ttl = 45) {
   let origin, callback, grant, access, refresh, expiry;
+  const legacy = demoPeer();
+  const modern = demoPeer({ modern: true });
   const server = createServer(async (req, res) => {
-    const url = new URL(req.url, origin);
+    const url = URL.parse(req.url, origin);
     const send = (status, data) => {
       res.writeHead(status, {
         "content-type": "application/json",
@@ -12,15 +15,20 @@ export async function demoServer(ttl = 45) {
       res.end(JSON.stringify(data));
     };
     try {
-      if (req.headers.host !== new URL(origin).host) return send(403, {});
-      let raw = "";
+      if (!url || req.headers.host !== new URL(origin).host)
+        return send(403, {});
+      let size = 0;
+      const parts = [];
       for await (const part of req) {
-        raw += part;
-        if (raw.length > 32000) return send(413, {});
+        size += part.length;
+        if (size > 1024 * 1024) return send(413, {});
+        parts.push(part);
       }
+      const raw = Buffer.concat(parts).toString("utf8");
       if (url.pathname === "/.well-known/oauth-authorization-server")
         return send(200, {
           issuer: origin,
+          code_challenge_methods_supported: ["S256"],
           registration_endpoint: origin + "/register",
           authorization_endpoint: origin + "/authorize",
           token_endpoint: origin + "/token",
@@ -71,37 +79,46 @@ export async function demoServer(ttl = 45) {
           access_token: access,
           refresh_token: refresh,
           expires_in: ttl,
-          scope: "list",
+          scope: "demo",
           token_type: "Bearer",
         });
       }
-      if (url.pathname !== "/mcp" || req.method !== "POST")
+      if (
+        !["/mcp", "/demo", "/modern"].includes(url.pathname) ||
+        req.method !== "POST"
+      )
         return send(405, {});
       if (
-        !access ||
-        Date.now() >= expiry ||
-        req.headers.authorization !== "Bearer " + access
+        url.pathname === "/mcp" &&
+        (!access ||
+          Date.now() >= expiry ||
+          req.headers.authorization !== "Bearer " + access)
       )
         return send(401, {});
-      const { method, id, params } = JSON.parse(raw);
-      if (id === undefined) {
+      const payload = JSON.parse(raw);
+      const reply = url.pathname === "/modern" ? modern : legacy;
+      const stream = (value) => {
+        if (res.destroyed) return;
+        if (!res.headersSent)
+          res.writeHead(200, {
+            "content-type": "text/event-stream",
+            "cache-control": "no-store",
+          });
+        res.write("event: message\ndata: " + JSON.stringify(value) + "\n\n");
+      };
+      const result = await reply(payload, stream);
+      if (!result) {
         res.writeHead(202);
         return res.end();
       }
-      const result =
-        method === "initialize"
-          ? {
-              protocolVersion: params.protocolVersion,
-              serverInfo: { name: "mock", version: "1" },
-              capabilities: { tools: {} },
-            }
-          : {
-              content: [{ type: "text", text: "demo" }],
-              structuredContent: { notes: [] },
-            };
-      send(200, { jsonrpc: "2.0", id, result });
+      if (res.headersSent) {
+        stream(result);
+        return res.end();
+      }
+      send(200, result);
     } catch {
-      send(400, {});
+      if (res.headersSent) res.end();
+      else send(400, {});
     }
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));

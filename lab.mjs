@@ -1,3 +1,4 @@
+import { endpoint } from "./common.mjs";
 import { day, due, owner } from "./daily.mjs";
 import { check, Notice, fp, renew, probe, pair, safe } from "./oauth.mjs";
 
@@ -43,6 +44,9 @@ export class Lab {
       history: this.history,
       session: s && {
         resource: s.resource,
+        auth: "oauth",
+        transport: "http",
+        protocol: s.protocol,
         demo: s.demo,
         scope: s.scope,
         generation: s.generation,
@@ -54,12 +58,13 @@ export class Lab {
       },
     };
   }
-  async run(action, fn) {
+  async run(action, fn, pauseOnError = true) {
     check(!this.busy, "已有操作正在进行");
     this.busy = true;
     try {
       return await fn();
     } catch (e) {
+      if (!pauseOnError) throw e;
       if (this.mode !== "daily") {
         this.mode = "manual";
         this.next = 0;
@@ -93,7 +98,13 @@ export class Lab {
     }
   }
   async enablePersistence() {
-    check(this.session && !this.session.demo, "请先连接真实 HyNote 服务");
+    check(
+      this.session &&
+        !this.session.demo &&
+        new URL(this.session.resource).protocol === "https:" &&
+        new URL(this.session.token).protocol === "https:",
+      "仅可保存 HTTPS OAuth 授权",
+    );
     await this.writeVault();
     this.persist = true;
     this.saveDaily();
@@ -130,14 +141,14 @@ export class Lab {
   async restore(config = this.store?.read()) {
     check(!this.session, "请先断开当前连接");
     const data = await this.vault.getPassword();
-    check(data, "当前端口没有已保存的会话。连接 HyNote 后可存入系统钥匙串");
+    check(data, "当前端口没有已保存的会话");
     const s = JSON.parse(data);
     check(
       !s.demo &&
         s.at &&
-        s.rt &&
-        new URL(s.resource).protocol === "https:" &&
-        new URL(s.resource).origin === new URL(s.token).origin,
+        endpoint(s.resource).protocol === "https:" &&
+        endpoint(s.token, { query: true }).protocol === "https:" &&
+        endpoint(s.issuer || s.resource).origin === new URL(s.token).origin,
       "记录格式错误",
     );
     if (config?.owner === owner(s)) {
@@ -203,6 +214,7 @@ export class Lab {
         interval <= 3600,
       "提前量 1–3600 秒，探测间隔 5–3600 秒",
     );
+    check(mode === "manual" || this.session.rt, "未提供刷新令牌，请重新授权");
     if (mode === "early")
       check(
         lead * 1000 < this.session.expires - this.session.issued,
@@ -219,7 +231,7 @@ export class Lab {
       "策略",
       {
         manual: "只手动刷新",
-        daily: "每日 " + this.dailyTime + " 刷新并检查 list-notes",
+        daily: "每日 " + this.dailyTime + " 刷新并检查 MCP",
         early: "到期前 " + lead + " 秒刷新",
         reactive: "每 " + interval + " 秒只读探测，遇 401 刷新",
       }[mode],
@@ -238,9 +250,9 @@ export class Lab {
         " → " +
         fp(s.rt) +
         (changed ? " · 双令牌已更新" : " · 未完全轮换"),
-      changed ? "ok" : "err",
+      changed ? "ok" : "info",
     );
-    check(changed, "令牌未全部更新，已保留最近一次签发结果");
+    // Non-rotating refresh tokens are valid. Strict tests check rotation separately.
     check(
       s.scope.split(/\s+/).sort().join(" ") ===
         old.scope.split(/\s+/).sort().join(" "),
@@ -253,8 +265,15 @@ export class Lab {
       );
     this.schedule();
   }
-  async rotate() {
+  async rotate(strict = false) {
+    const previous = this.session;
+    check(previous.rt, "未提供刷新令牌，请重新授权");
     await this.accept(await this.api.renew(this.session));
+    if (strict)
+      check(
+        previous.rt !== this.session.rt && previous.at !== this.session.at,
+        "令牌未全部更新，已保留最近一次签发结果",
+      );
   }
   async verify(reactive = false) {
     let status = await this.api.probe(this.session);
@@ -264,7 +283,7 @@ export class Lab {
       status = await this.api.probe(this.session);
     }
     check(status === 200, "访问令牌被拒绝 · HTTP " + status);
-    this.log("list-notes", "HTTP 200 · 已验证 " + fp(this.session.at));
+    this.log("MCP", "HTTP 200 · 已验证 " + fp(this.session.at));
     this.schedule();
   }
   async inspectDaily() {
@@ -282,7 +301,7 @@ export class Lab {
       row.list = "检查中";
       await this.verify();
       row.list = "通过";
-      this.log("每日巡检", "Refresh 和 list-notes 均通过");
+      this.log("每日巡检", "Refresh 和 MCP 均通过");
     } catch (e) {
       if (row.refresh === "检查中") row.refresh = "失败";
       else row.list = "失败";
@@ -336,17 +355,18 @@ export class Lab {
       "请确认使用独立测试授权",
     );
     const old = this.session;
+    check(old.rt, "未提供刷新令牌，请重新授权");
     if (name === "chain") {
       check([3, 10].includes(opts.count), "请选择 3 或 10 轮");
       for (let i = 0; i < opts.count; i++) {
-        await this.rotate();
+        await this.rotate(true);
         await this.verify();
       }
       this.log("连续轮换", opts.count + " 轮通过，每轮都验证了新令牌");
       return;
     }
     if (name === "replay") {
-      await this.rotate();
+      await this.rotate(true);
       const rejected = await this.api.renew(old);
       check(
         rejected.status === 400 && rejected.code === "invalid_grant",

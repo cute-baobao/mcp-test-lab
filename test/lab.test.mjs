@@ -86,6 +86,7 @@ test("saves an active session, restores the latest rotation, and only deletes on
       demo: false,
       resource: "https://example.org/mcp",
       token: "https://example.org/oauth/token",
+      issuer: "https://example.org",
     },
     false,
   );
@@ -113,9 +114,73 @@ test("a failed vault write keeps the active session available for retry", async 
     },
   };
   await assert.rejects(
-    l.connect({ ...s, demo: false }, true),
+    l.connect(
+      {
+        ...s,
+        demo: false,
+        resource: "https://example.org/mcp",
+        issuer: "https://example.org",
+        token: "https://example.org/token",
+      },
+      true,
+    ),
     /钥匙串写入失败/,
   );
   assert.equal(l.view().persist, false);
   assert(l.session);
+});
+
+test("an access-only grant remains usable without expiration or a refresh token", async (t) => {
+  const { s, l } = await setup(t);
+  await l.disconnect();
+  const grant = pair(
+    { resource: s.resource, token: s.token, client: s.client, demo: true },
+    { status: 200, data: { access_token: s.at } },
+  );
+  await l.connect(grant);
+  assert.equal(grant.expires, null);
+  assert.equal(grant.rt, null);
+  await l.action("probe");
+  await assert.rejects(l.action("refresh"), /刷新令牌/);
+  assert.throws(
+    () => l.policy({ mode: "daily", lead: 10, interval: 15 }),
+    /刷新令牌/,
+  );
+});
+test("normal refresh accepts a reused refresh token, while a scope change is reported", async (t) => {
+  const { l, s } = await setup(t);
+  await l.accept({
+    status: 200,
+    data: { access_token: "replacement", expires_in: 60 },
+  });
+  assert.equal(l.session.rt, s.rt);
+  assert.equal(l.session.generation, 1);
+  await assert.rejects(
+    l.accept({ status: 200, data: { access_token: "next", scope: "changed" } }),
+    /scope/,
+  );
+  assert.equal(l.session.at, "next");
+});
+test("OAuth retains custom resource paths and scopes with a pre-registered client", async (t) => {
+  const d = await demoServer();
+  t.after(() => {
+    d.server.closeAllConnections();
+    d.server.close();
+  });
+  const resource = d.origin + "/v2/protocol",
+    callback = "http://127.0.0.1:47831/callback";
+  const p = await prepare(
+    { resource, clientId: "test-app", scope: "tools.read    offline_access" },
+    callback,
+  );
+  const u = new URL(p.url);
+  assert.equal(u.searchParams.get("resource"), resource);
+  assert.equal(u.searchParams.get("scope"), "tools.read offline_access");
+  assert.equal(u.searchParams.get("client_id"), "test-app");
+  assert.equal(u.searchParams.get("code_challenge_method"), "S256");
+  const withoutScopes = await prepare(
+    { resource, clientId: "test-app" },
+    callback,
+  );
+  assert(!new URL(withoutScopes.url).searchParams.has("scope"));
 });

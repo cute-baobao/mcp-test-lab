@@ -1,636 +1,454 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Activity,
-  ArrowRight,
-  ArrowUpRight,
-  CheckCircle2,
-  CircleAlert,
-  Clock3,
-  Copy,
-  Fingerprint,
-  FlaskConical,
+  BookOpen,
+  History,
+  Info,
   KeyRound,
-  KeySquare,
-  Link2,
-  LoaderCircle,
-  Power,
-  RefreshCw,
-  RotateCcw,
-  ShieldCheck,
-  Waypoints,
-  Workflow,
-  X,
+  Languages,
+  LayoutGrid,
+  Moon,
+  Radio,
+  RefreshCcw,
+  Sun,
+  Unplug,
 } from "lucide-react";
+import {
+  Context,
+  CodeBox,
+  IconButton,
+  Modal,
+  Notice,
+  Spinner,
+  repo,
+  useLab,
+} from "./ui/shared.jsx";
+import { localize } from "./ui/messages.mjs";
+import { Connect } from "./ui/Connect.jsx";
+import { Workspace } from "./ui/Workspace.jsx";
+import { Timeline } from "./ui/Timeline.jsx";
+import { OAuth } from "./ui/OAuth.jsx";
+import { forReplay } from "./ui/forms.mjs";
 import "./style.css";
 
-const time = (n) => new Date(n).toLocaleTimeString("zh-CN", { hour12: false });
-const left = (n) => (n <= 0 ? "已到期" : Math.ceil(n / 1000) + " 秒");
-const modes = {
-  manual: "手动刷新",
-  daily: "每日巡检",
-  early: "到期前刷新",
-  reactive: "401 后刷新",
-};
-const tests = [
-  ["replay", "旧令牌重用", "刷新后重用旧令牌，预期被拒绝", RotateCcw],
-  ["race", "并发刷新", "同时发起两次刷新，预期一次成功", Workflow],
-  ["chain", "连续轮换", "每轮检查指纹、权限与只读调用", Waypoints],
-];
-async function api(action, opts = {}) {
-  const r = await fetch(action ? "/api/action" : "/api/state", {
-    headers: { "X-Token-Lab": "1", "Content-Type": "application/json" },
-    ...(action
-      ? { method: "POST", body: JSON.stringify({ action, ...opts }) }
-      : {}),
+async function api(payload) {
+  const response = await fetch(payload ? "/api/action" : "/api/state", {
+    headers: { "X-MCP-Lab": "1", "Content-Type": "application/json" },
+    ...(payload ? { method: "POST", body: JSON.stringify(payload) } : {}),
   });
-  const data = await r.json();
-  if (!r.ok) throw Error(data.error || "请求失败");
-  return data;
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error || "Request failed.");
+  return result;
 }
-function App() {
-  const [data, set] = useState({ logs: [] }),
-    [now, tick] = useState(Date.now()),
-    [loading, busy] = useState(""),
-    [err, error] = useState("");
-  const [dialog, open] = useState(""),
-    [resource, url] = useState(""),
-    [clientId, client] = useState(""),
-    [persist, save] = useState(false);
-  const [forget, setForget] = useState(false);
-  const [dailyTime, setDailyTime] = useState("09:00");
+function useBackend() {
+  const [data, setData] = useState({});
+  const [loading, setLoading] = useState("");
+  const [offline, setOffline] = useState(false);
+  const [error, setError] = useState("");
+  const action = useRef("");
+  const revision = useRef(0);
+
+  function sync(result) {
+    const { report, catalog, handshake, url, ...state } = result;
+
+    setData(state);
+    setOffline(false);
+  }
   useEffect(() => {
-    setDailyTime(data.dailyTime || "09:00");
-  }, [data.dailyTime]);
-  const [lead, setLead] = useState(15),
-    [interval, setIntervalSec] = useState(10),
-    [count, rounds] = useState(3),
-    [offline, setOffline] = useState(false);
-  const s = data.session,
-    locked = !!loading || data.busy || offline;
-  useEffect(() => {
-    let active = true;
-    const update = async () => {
-      tick(Date.now());
+    let stopped = false,
+      timer;
+    async function update() {
+      const when = revision.current;
       try {
-        const state = await api();
-        if (active) {
-          set(state);
-          setOffline(false);
-        }
+        const result = await api();
+        if (
+          !stopped &&
+          when === revision.current &&
+          (!action.current ||
+            action.current === "request" ||
+            action.current === "catalog")
+        )
+          sync(result);
       } catch {
-        if (active) setOffline(true);
+        if (!stopped && when === revision.current) setOffline(true);
       }
-    };
+      if (!stopped) timer = setTimeout(update, action.current ? 500 : 1800);
+    }
     update();
-    const id = setInterval(update, 1000);
     return () => {
-      active = false;
-      clearInterval(id);
+      stopped = true;
+      clearTimeout(timer);
     };
   }, []);
-  useEffect(() => {
-    if (data.mode) {
-      setLead(data.lead);
-      setIntervalSec(data.interval);
+  async function act(name, options = {}) {
+    const cancel = name === "cancelRequest";
+    if (action.current && !cancel) return;
+    if (!cancel) {
+      action.current = name;
+      setError("");
+      setLoading(name);
     }
-  }, [data.mode, data.lead, data.interval]);
-  async function act(action, opts = {}) {
-    error("");
-    busy(action);
+    revision.current++;
     try {
-      const result = await api(action, opts);
-      tick(Date.now());
-      set(result);
-      open("");
+      const result = await api({
+        ...options,
+        action: name,
+        connectionId: data.connectionId,
+      });
+      if (!cancel) sync(result);
       if (result.url) location.assign(result.url);
+      return result;
     } catch (e) {
-      error(e.message);
-      open("");
+      setError(e.message);
     } finally {
-      busy("");
+      revision.current++;
+      if (!cancel) {
+        action.current = "";
+        setLoading("");
+      }
     }
   }
-  const connect = (demo) =>
-    act("connect", { demo, resource, clientId, persist });
-  const expired = s && now >= s.expires;
-  const test = tests.find((t) => t[0] === dialog);
-  const remaining = s ? Math.min(s.expires - now, s.expires - s.issued) : 0;
-  const progress = s
-    ? Math.max(0, (100 * remaining) / (s.expires - s.issued))
-    : 0;
+  return {
+    data,
+    error,
+    setError,
+    loading,
+    offline,
+    act,
+    locked: !!loading || !!data.busy || offline || !data.callback,
+  };
+}
+
+function Controls({ zh, dark, toggleTheme, toggleLanguage }) {
+  const { t } = useLab();
+  return (
+    <div className="row controls">
+      <a
+        className="icon docs"
+        href={repo + (zh ? "/blob/main/README.zh-CN.md" : "#readme")}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={t("Documentation", "文档")}
+        title={t("Documentation", "文档")}
+      >
+        <BookOpen />
+      </a>
+      <IconButton
+        label={
+          dark ? t("Light theme", "浅色模式") : t("Dark theme", "深色模式")
+        }
+        onClick={toggleTheme}
+      >
+        {dark ? <Sun /> : <Moon />}
+      </IconButton>
+      <button className="lang link" onClick={toggleLanguage}>
+        <Languages />
+        {zh ? "EN" : "中文"}
+      </button>
+    </div>
+  );
+}
+function Logo() {
+  return (
+    <div className="row brand">
+      <img alt="" width="33" height="33" src="/lab.svg" />
+      MCP Test Lab
+    </div>
+  );
+}
+function Alerts() {
+  const { offline, error, setError, data, t, msg } = useLab();
+  const oauthError =
+    !data.session && data.logs?.[0]?.kind === "err"
+      ? data.logs[0].message
+      : null;
+  const [ignored, ignore] = useState(null);
+  if (offline)
+    return (
+      <Notice>
+        {t(
+          "Local server offline. Restart it to reconnect.",
+          "本地服务离线，请重新启动。",
+        )}
+      </Notice>
+    );
+  if (error)
+    return (
+      <Notice
+        onClose={() => {
+          setError("");
+          ignore(oauthError);
+        }}
+      >
+        {msg(error)}
+      </Notice>
+    );
+  if (oauthError && ignored !== oauthError)
+    return (
+      <Notice onClose={() => ignore(oauthError)}>{msg(oauthError)}</Notice>
+    );
+}
+function ServerBar() {
+  const { data, act, locked, t } = useLab();
+  const [dialog, setDialog] = useState("");
+  const [forget, setForget] = useState(false);
+  const [handshake, setHandshake] = useState([]);
+  const s = data.session;
+  async function info() {
+    const result = await act("handshake");
+    if (!result) return;
+    setHandshake(result.handshake);
+    setDialog("info");
+  }
+  return (
+    <>
+      <div className="serverbar">
+        <div className="container row between">
+          <div className="row server-info">
+            <span
+              className={"dot" + (data.online ? "" : " off")}
+              role="img"
+              aria-label={
+                data.online ? t("Connected", "已连接") : t("Offline", "离线")
+              }
+            />
+            <strong>
+              {data.info?.server?.name || t("MCP server", "MCP 服务")}
+            </strong>
+            {s.demo && (
+              <span className="tag demo">{t("Local demo", "本地示例")}</span>
+            )}
+            <span className="origin">
+              {s.transport === "http"
+                ? "Streamable HTTP"
+                : s.transport === "sse"
+                  ? "SSE"
+                  : "stdio"}
+            </span>
+            <span className="endpoint">
+              {s.demo ? data.info?.protocol || "" : s.resource}
+            </span>
+            <IconButton
+              label={t("Server details", "服务详情")}
+              onClick={info}
+              disabled={locked}
+            >
+              <Info />
+            </IconButton>
+          </div>
+          <div className="row tight">
+            <IconButton
+              label={t("Reconnect", "重新连接")}
+              onClick={() => act("reconnect")}
+              disabled={locked}
+            >
+              <RefreshCcw />
+            </IconButton>
+            <button
+              disabled={locked}
+              className="link disconnect"
+              onClick={() => {
+                setForget(false);
+                setDialog("disconnect");
+              }}
+              aria-label={t("Disconnect", "断开连接")}
+            >
+              <Unplug />
+              <span>{t("Disconnect", "断开连接")}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      {dialog === "info" && (
+        <Modal
+          title={t("Server details", "服务详情")}
+          close={() => setDialog("")}
+        >
+          <p>{s.resource}</p>
+          <CodeBox
+            title={t("Negotiated capabilities", "协商结果")}
+            value={data.info || {}}
+          />
+          <CodeBox
+            title={t(
+              "Handshake messages captured on this transport",
+              "此连接捕获的握手消息",
+            )}
+            value={handshake}
+          />
+        </Modal>
+      )}
+      {dialog === "disconnect" && (
+        <Modal
+          title={t("Disconnect from server?", "断开服务连接？")}
+          close={() => setDialog("")}
+        >
+          <p>
+            {t(
+              "Request history and events will be cleared. Scheduled checks will stop.",
+              "请求历史和事件将被清空，自动巡检也会停止。",
+            )}
+          </p>
+          {data.persist && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={forget}
+                onChange={(e) => setForget(e.target.checked)}
+              />
+              {t(
+                "Also delete the saved grant for this port.",
+                "同时删除当前端口保存的授权。",
+              )}
+            </label>
+          )}
+          <div className="row end">
+            <button onClick={() => setDialog("")}>{t("Cancel", "取消")}</button>
+            <button
+              disabled={locked}
+              className="danger"
+              onClick={() => {
+                setDialog("");
+                act("disconnect", { forget });
+              }}
+            >
+              {t("Disconnect", "断开连接")}
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function Connected({ controls }) {
+  const { t, data } = useLab();
+  const [page, setPage] = useState("workspace");
+  const [history, setHistory] = useState([]);
+  const [replay, setReplay] = useState(null);
+  const tabs = [
+    ["workspace", t("Workspace", "工作台"), LayoutGrid],
+    ["history", t("History", "历史"), History, history.length],
+    ["events", t("Events", "事件"), Radio, data.events.length],
+  ];
+  if (data.session.auth === "oauth") tabs.push(["oauth", "OAuth", KeyRound]);
+  function save(report) {
+    const row = { ...report, id: crypto.randomUUID() };
+    const size = JSON.stringify(row).length;
+    setHistory((list) => {
+      let total = size;
+      return [
+        { ...row, size },
+        ...list.filter((x) => (total += x.size) < 8000000),
+      ].slice(0, 50);
+    });
+  }
+  function load(row) {
+    setReplay({ id: crypto.randomUUID(), input: forReplay(row), report: row });
+    setPage("workspace");
+  }
   return (
     <>
       <header>
-        <nav>
-          <b className="brand">
-            <i>
-              <Fingerprint size={24} />
-            </i>
-            HyNote <span>Token Lab</span>
-          </b>
-          <span className="local">
-            <span className={"dot " + (offline ? "bad" : "")} />
-            {offline ? "服务已离线" : "本地运行"}
-            <em />
-            OAuth 2.1 · PKCE
-          </span>
-        </nav>
-      </header>
-      <main>
-        <div className="row intro">
-          <div>
-            <h1>令牌调试台</h1>
-            <p>检查 MCP 授权、刷新策略与令牌轮换</p>
-          </div>
-          {s ? (
-            <button
-              disabled={locked}
-              onClick={() => {
-                setForget(false);
-                open("disconnect");
-              }}
-            >
-              <Power />
-              断开连接
-            </button>
-          ) : (
-            <button
-              disabled={locked || data.pending}
-              onClick={() => act("restore")}
-            >
-              <KeyRound />
-              从钥匙串恢复
-            </button>
-          )}
-        </div>
-        {err && (
-          <div role="alert">
-            <CircleAlert />
-            {err}
-            <button className="plain" onClick={() => error("")}>
-              <X />
-            </button>
-          </div>
-        )}
-        {!s ? (
-          <section className="hero">
-            <div>
-              <div className="eyebrow">
-                <Link2 size={16} /> OAuth 连接
-              </div>
-              <h2>{data.pending ? "等待授权完成" : "连接你的 MCP 服务"}</h2>
-              <p>
-                {data.pending
-                  ? "返回授权页完成登录，或取消后重新开始。"
-                  : "使用独立的测试授权，仅申请 list 权限。也可以在本机模拟完整流程。"}
-              </p>
-              <div className="actions">
-                {data.pending ? (
-                  <button onClick={() => act("cancel")}>取消授权</button>
-                ) : (
-                  <>
-                    <button
-                      className="primary"
-                      disabled={locked}
-                      onClick={() => open("live")}
-                    >
-                      连接 HyNote <ArrowUpRight />
-                    </button>
-                    <button disabled={locked} onClick={() => connect(true)}>
-                      <FlaskConical />
-                      启动模拟会话
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-            <div className="art" aria-hidden="true">
-              <div>
-                <RefreshCw />
-                <KeySquare />
-              </div>
-            </div>
-          </section>
-        ) : (
-          <>
-            <section className="session">
-              <div className="row">
-                <div className="identity">
-                  <span className={"badge " + (s.demo ? "demo" : "")}>
-                    {s.demo ? "本机模拟" : "独立授权"}
-                  </span>
-                  <b>{s.demo ? "模拟 MCP 服务" : s.resource}</b>
-                </div>
-                <span className="muted">
-                  {data.persist ? "系统钥匙串" : "仅内存"} · scope {s.scope}
-                </span>
-              </div>
-              <div className="stats">
-                <div>
-                  <label>Access Token</label>
-                  <strong>{expired ? "已到期" : left(remaining)}</strong>
-                  <div className="track">
-                    <i style={{ width: progress + "%" }} />
-                  </div>
-                  <code>{s.access}</code>
-                </div>
-                <div>
-                  <label>Refresh Token</label>
-                  <strong>
-                    {s.rtExpires ? left(s.rtExpires - now) : "已签发"}
-                  </strong>
-                  <small>
-                    {s.rtExpires ? "剩余有效时间" : "服务端未提供到期时间"}
-                  </small>
-                  <code>{s.refresh}</code>
-                </div>
-                <div>
-                  <label>刷新次数</label>
-                  <strong>{String(s.generation).padStart(2, "0")}</strong>
-                  <small>最近签发 {time(s.issued)}</small>
-                  <small>
-                    {data.next
-                      ? "下次任务 " +
-                        new Date(data.next).toLocaleString("zh-CN", {
-                          month: "numeric",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                          hour12: false,
-                        })
-                      : "自动任务未开启"}
-                  </small>
-                </div>
-              </div>
-              <div className="actions">
-                {!s.demo && !data.persist && (
-                  <button disabled={locked} onClick={() => act("saveSession")}>
-                    <KeyRound />
-                    存入系统钥匙串
-                  </button>
-                )}
-                <button
-                  className="primary"
-                  disabled={locked}
-                  onClick={() => act("refresh")}
-                >
-                  <RefreshCw />
-                  立即刷新
-                </button>
-                <button disabled={locked} onClick={() => act("probe")}>
-                  <Activity />
-                  验证访问令牌
-                </button>
-                <span className="muted">
-                  只读调用 list-notes，不显示笔记内容
-                </span>
-              </div>
-            </section>
-          </>
-        )}
-        <div className="grid">
-          <div className="col">
-            <section>
-              <h3>
-                <Clock3 />
-                刷新策略
-              </h3>
-              {!data.dailyTime && data.mode && (
-                <p>服务仍是旧版本，请重启 Token Lab 启用每日巡检。</p>
-              )}
-              <div className="tabs">
-                {Object.entries(modes)
-                  .filter(([k]) => k !== "daily" || data.dailyTime)
-                  .map(([key, name]) => (
-                    <button
-                      key={key}
-                      disabled={!s || locked}
-                      className={data.mode === key ? "active" : ""}
-                      onClick={() =>
-                        act("policy", { mode: key, lead, interval, dailyTime })
-                      }
-                    >
-                      {name}
-                    </button>
-                  ))}
-              </div>
-              {data.mode === "daily" && (
-                <>
-                  <div className="setting">
-                    每天
-                    <input
-                      aria-label="每日巡检时间"
-                      type="time"
-                      value={dailyTime}
-                      onChange={(e) => setDailyTime(e.target.value)}
-                    />{" "}
-                    <button
-                      disabled={locked || !dailyTime}
-                      onClick={() =>
-                        act("policy", {
-                          mode: "daily",
-                          lead,
-                          interval,
-                          dailyTime,
-                        })
-                      }
-                    >
-                      保存时间
-                    </button>
-                  </div>
-                  <p>
-                    按电脑本地时间运行。当天手动巡检后，下一次自动巡检在明天。
-                  </p>
-                  <p>
-                    {data.persist
-                      ? "已保存计划，重启客户端后自动恢复。"
-                      : "当前仅本次进程有效。真实授权时勾选系统钥匙串可在重启后恢复。"}
-                  </p>
-                </>
-              )}
-              {data.mode === "early" || data.mode === "reactive" ? (
-                <div className="setting">
-                  {data.mode === "early" ? "提前" : "每隔"}
-                  <input
-                    aria-label="秒数"
-                    type="number"
-                    min="1"
-                    value={data.mode === "early" ? lead : interval}
-                    onChange={(e) =>
-                      (data.mode === "early" ? setLead : setIntervalSec)(
-                        Number(e.target.value),
-                      )
-                    }
-                  />
-                  秒{data.mode === "early" ? "刷新" : "探测"}
-                  <button
-                    disabled={locked}
-                    onClick={() =>
-                      act("policy", { mode: data.mode, lead, interval })
-                    }
-                  >
-                    应用
-                  </button>
-                </div>
-              ) : null}
-              <p>
-                {data.mode === "early"
-                  ? "按有效期提前刷新。刷新失败时暂停，避免重复请求。"
-                  : data.mode === "reactive"
-                    ? "定时只读探测，收到 401 时刷新并重试一次。"
-                    : data.mode === "daily"
-                      ? null
-                      : "仅点击刷新或运行测试时换取新令牌。"}
-              </p>
-            </section>
-            {data.dailyTime && (
-              <section className="daily">
-                <div className="row">
-                  <h3>
-                    <Activity />
-                    巡检记录
-                  </h3>
-                  <button
-                    disabled={!s || locked}
-                    onClick={() => act("dailyCheck")}
-                  >
-                    立即巡检
-                  </button>
-                </div>
-                <p>先刷新并验证轮换，再用新令牌调用 list-notes。</p>
-                {data.history?.length ? (
-                  <div className="reports">
-                    <div className="report">
-                      <small>本地时间</small>
-                      <small>Refresh</small>
-                      <small>List</small>
-                    </div>
-                    {data.history.map((row) => (
-                      <div key={row.time}>
-                        <div className="report">
-                          <span>
-                            {new Date(row.time).toLocaleString("zh-CN", {
-                              month: "2-digit",
-                              day: "2-digit",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                              hour12: false,
-                            })}
-                          </span>
-                          {[row.refresh, row.list].map((status, i) => (
-                            <b
-                              key={i}
-                              className={
-                                status === "通过"
-                                  ? "pass"
-                                  : status === "失败"
-                                    ? "fail"
-                                    : ""
-                              }
-                            >
-                              {status}
-                            </b>
-                          ))}
-                        </div>
-                        {row.detail && (
-                          <small className="fail">{row.detail}</small>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <small>暂无记录 · 最多保留 30 次结果</small>
-                )}
-              </section>
-            )}
-            <section>
-              <h3>
-                <ShieldCheck />
-                轮换测试
-              </h3>
-              {tests.map(([key, name, desc, Icon]) => (
-                <button
-                  className="test"
-                  aria-label={name}
-                  key={key}
-                  disabled={!s || locked}
-                  onClick={() => open(key)}
-                >
-                  <Icon />
-                  <span>
-                    {name}
-                    <small>{desc}</small>
-                  </span>
-                  <ArrowRight />
-                </button>
-              ))}
-            </section>
-          </div>
-          <section className="log">
-            <div className="row">
-              <h3>
-                <Activity />
-                事件记录
-              </h3>
-              {locked && !offline ? (
-                <span className="loading">
-                  <LoaderCircle />
-                  处理中
-                </span>
-              ) : (
-                <span className="muted">{data.logs.length} 条</span>
-              )}
-            </div>
-            {!data.logs.length ? (
-              <div className="empty">
-                <Activity />
-                <b>等待首个事件</b>
-                <p>连接后将在这里显示授权与刷新结果</p>
-              </div>
-            ) : (
-              <div className="entries">
-                {data.logs.map((l) => (
-                  <div className={"entry " + l.kind} key={l.id}>
-                    {l.kind === "err" ? <CircleAlert /> : <CheckCircle2 />}
-                    <div>
-                      <b>{l.action}</b>
-                      <small>{l.message}</small>
-                    </div>
-                    <time>{time(l.time)}</time>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
-        <footer>
-          仅显示 SHA-256 指纹前 12 位 · 关闭页面后，本地进程仍会执行自动任务
-        </footer>
-      </main>
-      {dialog && (
-        <div className="overlay" onClick={() => !locked && open("")}>
-          <section
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="row">
-              <h3>
-                {dialog === "live" ? "连接 HyNote" : test?.[1] || "断开连接"}
-              </h3>
+        <div className="container row mast">
+          <Logo />
+          <nav>
+            {tabs.map(([key, label, Icon, count]) => (
               <button
-                aria-label="关闭"
-                className="plain"
-                disabled={locked}
-                onClick={() => open("")}
+                key={key}
+                aria-current={page === key ? "page" : undefined}
+                onClick={() => setPage(key)}
               >
-                <X />
+                <Icon />
+                {label}
+                {!!count && <span className="count">{count}</span>}
               </button>
-            </div>
-            {dialog === "live" ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  connect(false);
-                }}
-              >
-                <label>
-                  MCP 地址
-                  <input
-                    autoFocus
-                    required
-                    type="url"
-                    value={resource}
-                    placeholder="https://your-domain.example/mcp"
-                    onChange={(e) => url(e.target.value)}
-                  />
-                </label>
-                <label>
-                  公共 Client ID（选填）
-                  <input
-                    value={clientId}
-                    placeholder="留空则自动注册"
-                    onChange={(e) => client(e.target.value)}
-                  />
-                </label>
-                <p>注册回调地址</p>
-                <div className="row">
-                  <code>{data.callback}</code>
-                  <button
-                    type="button"
-                    aria-label="复制回调地址"
-                    className="plain"
-                    onClick={() => navigator.clipboard.writeText(data.callback)}
-                  >
-                    <Copy />
-                  </button>
-                </div>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={persist}
-                    onChange={(e) => save(e.target.checked)}
-                  />
-                  存入系统钥匙串，替换此端口上次保存的授权
-                </label>
-                <button disabled={locked} className="primary">
-                  前往授权 <ArrowUpRight />
-                </button>
-              </form>
-            ) : (
-              <>
-                <p>
-                  {dialog === "disconnect"
-                    ? "停止自动任务并断开本地连接。已保存的会话可以在同一端口恢复。"
-                    : dialog === "chain"
-                      ? "每轮都会签发新令牌并执行一次只读调用。失败时停止。"
-                      : "此测试会重复使用同一个刷新令牌。部分服务会撤销整个授权，请仅用于独立测试账号。测试后还会验证下一次刷新。"}
-                </p>
-                {dialog === "disconnect" && data.persist && (
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={forget}
-                      onChange={(e) => setForget(e.target.checked)}
-                    />
-                    同时删除当前端口保存的会话
-                  </label>
-                )}
-                {dialog === "chain" && (
-                  <select
-                    aria-label="轮换次数"
-                    value={count}
-                    onChange={(e) => rounds(+e.target.value)}
-                  >
-                    <option value="3">3 轮</option>
-                    <option value="10">10 轮</option>
-                  </select>
-                )}
-                <div className="actions">
-                  <button
-                    disabled={locked}
-                    className="primary"
-                    onClick={() =>
-                      act(dialog, { confirm: true, count, forget })
-                    }
-                  >
-                    {locked
-                      ? "处理中…"
-                      : dialog === "disconnect"
-                        ? "确认断开"
-                        : "开始测试"}
-                  </button>
-                  <button disabled={locked} onClick={() => open("")}>
-                    取消
-                  </button>
-                </div>
-              </>
-            )}
-          </section>
+            ))}
+          </nav>
+          {controls}
         </div>
-      )}
+      </header>
+      <ServerBar />
+      <main className="container">
+        <Alerts />
+        <div hidden={page !== "workspace"}>
+          <Workspace save={save} replay={replay} />
+        </div>
+        {page === "history" && (
+          <Timeline
+            history={history}
+            load={load}
+            clear={() => setHistory([])}
+          />
+        )}
+        {page === "events" && <Timeline events />}
+        {page === "oauth" && <OAuth />}
+      </main>
     </>
+  );
+}
+
+function App() {
+  const [zh, setZh] = useState(() =>
+    (localStorage.getItem("lang") || navigator.language).startsWith("zh"),
+  );
+  const [dark, setDark] = useState(
+    () =>
+      (localStorage.getItem("theme") ||
+        (matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light")) === "dark",
+  );
+  const backend = useBackend();
+  const { data } = backend;
+  const t = (en, cn) => (zh ? cn : en);
+  useEffect(() => {
+    document.documentElement.lang = zh ? "zh-CN" : "en";
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  }, [zh, dark]);
+  const controls = (
+    <Controls
+      zh={zh}
+      dark={dark}
+      toggleLanguage={() => {
+        localStorage.setItem("lang", zh ? "en" : "zh");
+        setZh(!zh);
+      }}
+      toggleTheme={() => {
+        localStorage.setItem("theme", dark ? "light" : "dark");
+        setDark(!dark);
+      }}
+    />
+  );
+
+  return (
+    <Context.Provider
+      value={{ ...backend, t, zh, msg: (value) => localize(value, zh) }}
+    >
+      {data.session ? (
+        <Connected key={data.connectionId} controls={controls} />
+      ) : (
+        <>
+          <header>
+            <div className="row container mast">
+              <Logo />
+              {controls}
+            </div>
+          </header>
+          <main className="container">
+            <Alerts />
+            {data.callback ? (
+              <Connect />
+            ) : (
+              <div className="empty">
+                <Spinner />
+                {t("Connecting to the local lab…", "正在连接本地调试台…")}
+              </div>
+            )}
+          </main>
+        </>
+      )}
+    </Context.Provider>
   );
 }
 createRoot(document.getElementById("root")).render(<App />);

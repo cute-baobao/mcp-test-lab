@@ -1,0 +1,18 @@
+name: Feature request / 功能建议
+description: Propose a testing workflow or MCP capability. 建议新的测试流程或 MCP 能力。
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you need to test? / 需要测试什么？
+      description: Describe the server capability, transport and current limitation. 描述服务能力、传输方式与目前的限制。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired behavior / 期望行为
+      description: Include a small example using fake data. 请使用虚构数据给出小例子。
+    validations:
+      required: true

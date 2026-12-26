@@ -1,0 +1,42 @@
+name: Bug report / 问题反馈
+description: Report an unexpected result with a reproducible request. 提交可复现的问题。
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remove tokens, headers, identifiers and private data. For vulnerabilities, follow [SECURITY.md](https://github.com/cute-baobao/mcp-test-lab/blob/main/SECURITY.md).
+        请删除凭证、请求头、标识符和私人数据。安全问题请按安全说明私下报告。
+  - type: input
+    id: environment
+    attributes:
+      label: Environment / 运行环境
+      description: Lab version or commit, OS, Node.js and browser. 版本、系统、Node.js 和浏览器。
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Transport / 传输方式
+      options:
+        - Local demo / 本地示例
+        - Streamable HTTP
+        - SSE
+        - stdio
+        - Other / 其他
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      description: Include the negotiated protocol, method and minimal sanitized input. 提供协议版本、方法及脱敏后的最小参数。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and observed results / 预期和实际结果
+      description: Include HTTP status or JSON-RPC error code if available. 可附 HTTP 状态或 JSON-RPC 错误码。
+    validations:
+      required: true
