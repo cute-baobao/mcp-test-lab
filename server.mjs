@@ -1,5 +1,6 @@
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawn } from "node:child_process";
+import { join } from "node:path";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { dailyStore } from "./daily.mjs";
@@ -370,29 +371,49 @@ export async function startLab({
   };
 }
 
-if (
-  process.argv[1] &&
-  pathToFileURL(process.argv[1]).href === import.meta.url
-) {
-  const port = Number(process.env.PORT || 47831);
-  check(Number.isInteger(port) && port > 0 && port < 65536, "Invalid port.");
-  const profiles = await loadProfiles(
-    process.env.MCP_LAB_CONFIG ||
-      fileURLToPath(new URL("./servers.local.json", import.meta.url)),
+function openInBrowser(url) {
+  const [command, ...args] =
+    process.platform === "darwin"
+      ? ["open", url]
+      : process.platform === "win32"
+        ? ["rundll32.exe", "url.dll,FileProtocolHandler", url]
+        : ["xdg-open", url];
+  const child = spawn(command, args, { stdio: "ignore", detached: true });
+  child.once("error", () => console.log("Open this URL in a browser: " + url));
+  child.unref();
+}
+
+export async function launch({ port, profiles, stateDir, open = false }) {
+  check(
+    Number.isInteger(port) && port > 0 && port < 65536,
+    "Choose a port from 1 to 65535.",
   );
   const app = await startLab({
     port,
     profiles,
-    store: dailyStore(
-      fileURLToPath(new URL("./.state/" + port + ".json", import.meta.url)),
-    ),
+    store: dailyStore(join(stateDir, port + ".json")),
   });
   console.log("MCP Test Lab  " + app.base);
-  if (process.argv.includes("--open") && process.platform === "darwin")
-    spawn("open", [app.base], { stdio: "ignore" });
+  console.log("Ctrl+C to stop");
+  if (open) openInBrowser(app.base);
   for (const signal of ["SIGINT", "SIGTERM"])
     process.once(signal, async () => {
       await app.close();
       process.exit(0);
     });
+}
+
+if (
+  process.argv[1] &&
+  pathToFileURL(process.argv[1]).href === import.meta.url
+) {
+  await launch({
+    port: Number(process.env.PORT || 47831),
+    profiles: await loadProfiles(
+      process.env.MCP_LAB_CONFIG ||
+        fileURLToPath(new URL("./servers.local.json", import.meta.url)),
+    ),
+    stateDir: fileURLToPath(new URL("./.state/", import.meta.url)),
+    open: process.argv.includes("--open"),
+  });
 }

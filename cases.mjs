@@ -3,7 +3,7 @@ import { isDeepStrictEqual, parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { check, connectionOptions, Notice, object, safe } from "./common.mjs";
-import { loadProfiles } from "./profiles.mjs";
+import { installedProfiles, loadProfiles } from "./profiles.mjs";
 import { McpSession } from "./mcp.mjs";
 import { demoServer } from "./demo.mjs";
 
@@ -73,11 +73,14 @@ export async function runCases(mcp, data, log = console.log) {
   return failed;
 }
 
-async function main() {
+export async function casesCli(args, { installed = false } = {}) {
+  const command = installed ? "mcp-test-lab cases" : "npm run cases --";
   const { values, positionals } = parseArgs({
+    args,
     allowPositionals: true,
     options: {
       demo: { type: "boolean" },
+      config: { type: "string" },
       url: { type: "string" },
       stdio: { type: "string" },
       sse: { type: "boolean" },
@@ -87,17 +90,23 @@ async function main() {
   });
   if (values.help) {
     console.log(
-      "npm run cases -- FILE.json (--demo | --url URL [--sse] | --stdio NAME) [--protocol auto|legacy|modern]",
+      command +
+        " [FILE.json] (--demo | --url URL [--sse] | --stdio NAME [--config FILE]) [--protocol auto|legacy|modern]\n" +
+        "Omit FILE.json with --demo to run the built-in checks.",
     );
     return;
   }
   check(
-    positionals.length === 1 &&
+    (positionals.length === 1 || (values.demo && !positionals.length)) &&
+      (values.config === undefined || (values.stdio && values.config)) &&
       [values.demo, values.url, values.stdio].filter(Boolean).length === 1 &&
       (!values.sse || values.url),
-    "Specify one case file and one target. See npm run cases -- --help",
+    "Specify one case file and one target. See " + command + " --help",
   );
-  const raw = await readFile(positionals[0], "utf8");
+  const raw = await readFile(
+    positionals[0] ?? new URL("./examples/smoke.json", import.meta.url),
+    "utf8",
+  );
   let data;
   try {
     data = JSON.parse(raw);
@@ -111,7 +120,14 @@ async function main() {
   let peer, demo;
   try {
     const profiles = values.stdio
-      ? await loadProfiles(process.env.MCP_LAB_CONFIG || "./servers.local.json")
+      ? installed
+        ? await installedProfiles(values.config)
+        : await loadProfiles(
+            values.config ||
+              process.env.MCP_LAB_CONFIG ||
+              "./servers.local.json",
+            { optional: !values.config },
+          )
       : new Map();
     if (values.demo) demo = await demoServer();
     let headers = {};
@@ -125,7 +141,9 @@ async function main() {
     const bearer = values.url && process.env.MCP_LAB_BEARER;
     const config = connectionOptions(
       {
-        resource: values.url || demo?.origin + "/demo",
+        resource:
+          values.url ||
+          demo?.origin + (values.protocol === "modern" ? "/modern" : "/demo"),
         transport: values.stdio ? "stdio" : values.sse ? "sse" : "http",
         profile: values.stdio,
         protocol: values.protocol,
@@ -145,7 +163,7 @@ async function main() {
   }
 }
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url)
-  main().catch((e) => {
+  casesCli(process.argv.slice(2)).catch((e) => {
     console.error(
       e.code === "ENOENT" ? "Case file or local command not found." : safe(e),
     );

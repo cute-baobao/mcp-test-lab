@@ -24,10 +24,15 @@ For bugs, include the transport, protocol, steps and expected result. Start with
 
 ```sh
 npm run check
+npm run test:package
 npm run cases -- examples/smoke.json --demo
 npx playwright install chromium --only-shell
 npm run test:e2e
 ```
+
+`npm run test:package` packs the app and installs it in a clean temporary directory to exercise the CLI and bundled UI. It does not publish.
+
+`npm run test:package` 生成压缩包，在独立临时目录安装并验证命令行和预构建界面。该命令不会发布软件包。
 
 `npm run check` runs formatting checks, Node tests and a production build. Browser tests use that build and start a separate local server. Set `MCP_TEST_PORT` if port 48739 is in use.
 
