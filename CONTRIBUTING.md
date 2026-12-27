@@ -23,6 +23,8 @@ For bugs, include the transport, protocol, steps and expected result. Start with
 ## Checks · 检查命令
 
 ```sh
+npm run check:source
+npm run check:audit
 npm run check
 npm run test:package
 npm run cases -- examples/smoke.json --demo
@@ -48,3 +50,21 @@ npm run test:e2e
 | `oauth.mjs`, `lab.mjs`, `daily.mjs`        | PKCE, token lifecycle and scheduled probes / 授权、令牌管理与定时探测                      |
 | `cases.mjs`, `examples/`, `demo.mjs`       | CLI, fixtures and local demo / 命令行、示例和本地服务                                      |
 | `test/`, `e2e/`                            | Node and browser scenarios / Node 与浏览器测试                                             |
+
+## CI and npm releases · 自动检查与发布
+
+[CI](.github/workflows/ci.yml) checks pull requests and pushes to `main`. Running it manually only tests the build.
+
+- The source check scans tracked paths, common credential formats, lockfile sources and the npm examples in both READMEs. Treat it as a partial check. Review sensitive changes yourself.
+- CI rejects known vulnerabilities at low severity or above, verifies registry signatures and available attestations, runs tests on Node 22/24/26 and checks the browser on Node 24. A clean installation also audits the dependency versions npm actually resolves.
+- CI builds one tarball, checks its contents, previews publication and installs that exact file on Linux, macOS and Windows. Only a successful push at the tip of `main` can publish. The `npm` environment allows the main branch only. The publish job uses npm Trusted Publishing with OIDC and provenance, with no repository checkout or npm token.
+- Each new commit defaults to the next patch after npm's `latest`. To choose a higher stable version, update the manifest and lockfile together with `npm version --no-git-tag-version X.Y.Z`. CI sets the version and `mcpTestLabCommit` in its temporary package. It never commits back. The repository version sets a minimum. Consult npm for the current release.
+- If a run fails, inspect the failed job, correct the issue or rerun it after a transient failure. Superseded commits and a rerun of the current published commit do not create an extra release. If publication succeeded but verification failed, compare the public version and integrity with the run before retrying.
+
+[工作流](.github/workflows/ci.yml) 会检查 PR 和推送到 `main` 的提交。手动运行只做检查。
+
+- 检查 Git 跟踪的文件、常见凭证格式、锁文件依赖来源和两份 README 中的 npm 命令。自动检测覆盖有限，涉及敏感信息的改动仍需人工核对。
+- 发现低危及以上已知漏洞就阻止发布。CI 验证依赖签名及可用的来源证明，在 Node 22、24、26 上运行测试，并用 Node 24 验证浏览器。安装测试会再审计一次用户实际安装的依赖版本。
+- CI 构建一份压缩包，检查文件清单、预演发布，并在 Linux、macOS 和 Windows 上校验和安装同一份文件。只有仍处于 `main` 最新位置且通过检查的推送才能发布。`npm` 环境只允许 main 分支，发布任务通过 OIDC 获得短期权限并附带来源证明，不签出仓库，也不保存 npm 令牌。
+- 默认在 npm 的 `latest` 基础上递增补丁号。需要指定更高正式版本时，运行 `npm version --no-git-tag-version X.Y.Z`，一起提交清单和锁文件。CI 只在临时包中设置版本和 `mcpTestLabCommit`，不向仓库回写。仓库版本是下限，实际版本以 npm 为准。
+- 失败后查看对应任务，修复问题或在临时故障恢复后重新运行。已有更新提交时跳过旧提交，重跑当前已发布的提交也不会重复发版。如果上传成功但校验失败，先核对公开版本和完整性再重试。

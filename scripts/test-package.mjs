@@ -144,6 +144,16 @@ try {
     ),
     [],
   );
+  if (process.env.CI_PACKAGE_AUDIT === "true") {
+    // Audit the actual dependency tree npm resolved for a new user.
+    const audit = await execute([
+      npm,
+      "audit",
+      "--audit-level=low",
+      "--registry=https://registry.npmjs.org/",
+    ]);
+    console.log(audit.stdout.trim());
+  }
   const version = await execute([
     npm,
     "exec",
@@ -152,7 +162,10 @@ try {
     "mcp-test-lab",
     "--version",
   ]);
-  assert.equal(version.stdout.trim(), pkg.version);
+  assert.equal(
+    version.stdout.trim(),
+    process.env.EXPECTED_VERSION || pkg.version,
+  );
   assert.match((await execute([entry, "--help"])).stdout, /--config/);
   await assert.rejects(
     execute([entry, "--port", "65536"]),

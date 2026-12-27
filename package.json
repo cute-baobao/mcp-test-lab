@@ -63,7 +63,9 @@
     "start": "npm run build && node server.mjs",
     "check": "prettier --check . && npm test && npm run build",
     "prepare": "npm run build",
-    "test:package": "node scripts/test-package.mjs"
+    "test:package": "node scripts/test-package.mjs",
+    "check:source": "node scripts/audit-source.mjs",
+    "check:audit": "npm audit --audit-level=low --registry=https://registry.npmjs.org/ && npm audit signatures --registry=https://registry.npmjs.org/"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.6.0",

@@ -163,6 +163,8 @@ npx mcp-test-lab cases mcp-cases.json --stdio lab-stdio
 
 ## 开发与贡献
 
+[自动检查与发布](CONTRIBUTING.md)介绍依赖审计、跨平台安装验证和 `main` 自动发布规则。
+
 需要修改源码时，可按以下步骤启动。使用 nvm 时可在仓库目录执行 `nvm install`。macOS 也可双击 [启动 MCP Test Lab.command](启动%20MCP%20Test%20Lab.command)。
 
 ```sh
@@ -173,6 +175,8 @@ npm start
 ```
 
 ```sh
+npm run check:source
+npm run check:audit
 npm run check
 npm run test:package
 npx playwright install chromium --only-shell

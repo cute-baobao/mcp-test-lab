@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -29,7 +29,7 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts --no-audit
       - run: npm run check
       - run: npm run cases -- examples/smoke.json --demo
       - run: npm run cases -- examples/smoke.json --stdio lab-stdio
@@ -42,8 +42,47 @@ jobs:
         if: matrix.node == 24
         run: npm run test:e2e
 
+  candidate:
+    name: Audit and pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      file: ${{ steps.pack.outputs.file }}
+      version: ${{ steps.pack.outputs.version }}
+      repeat: ${{ steps.pack.outputs.repeat }}
+      digest: ${{ steps.pack.outputs.digest }}
+      integrity: ${{ steps.pack.outputs.integrity }}
+      base: ${{ steps.pack.outputs.base }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm run check:source
+      - run: npm ci --ignore-scripts --no-audit
+      - run: npm run check:audit
+      - run: npm run build
+      - id: pack
+        run: node scripts/release.mjs
+      - name: Preview npm publication
+        env:
+          FILE: ${{ steps.pack.outputs.file }}
+        run: npm publish "./$FILE" --dry-run --ignore-scripts --access public
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-${{ github.run_attempt }}
+          path: ${{ steps.pack.outputs.file }}
+          if-no-files-found: error
+          retention-days: 7
+
   package:
     name: npm package (${{ matrix.os }})
+    needs: candidate
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
@@ -57,6 +96,82 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run test:package
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.artifact }}
+          merge-multiple: true
+      - name: Verify and install the candidate in a clean project
+        shell: bash
+        env:
+          FILE: ${{ needs.candidate.outputs.file }}
+          DIGEST: ${{ needs.candidate.outputs.digest }}
+          EXPECTED_VERSION: ${{ needs.candidate.outputs.version }}
+          CI_PACKAGE_AUDIT: "true"
+        run: |
+          node -e 'const {FILE,DIGEST}=process.env; require("node:assert").strictEqual(require("node:crypto").createHash("sha256").update(require("node:fs").readFileSync(FILE)).digest("hex"),DIGEST)'
+          npm run test:package -- "./$FILE"
+
+  publish:
+    name: Publish to npm
+    needs: [test, candidate, package]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'cute-baobao/mcp-test-lab' && needs.candidate.outputs.repeat == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      FILE: ${{ needs.candidate.outputs.file }}
+      VERSION: ${{ needs.candidate.outputs.version }}
+      DIGEST: ${{ needs.candidate.outputs.digest }}
+      INTEGRITY: ${{ needs.candidate.outputs.integrity }}
+      BASE: ${{ needs.candidate.outputs.base }}
+    steps:
+      # No checkout or dependency scripts in the job holding the OIDC permission.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.artifact }}
+          merge-multiple: true
+      - name: Recheck integrity, current main and npm version
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$DIGEST  $FILE" | sha256sum -c -
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "A newer commit is on main. Skip this release." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          latest=$(npm view mcp-test-lab@latest version --prefer-online)
+          if [[ "$latest" == "$VERSION" ]]; then
+            test "$(npm view "mcp-test-lab@$VERSION" dist.integrity --prefer-online)" = "$INTEGRITY"
+            echo "This exact package is already published." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          test "$latest" = "$BASE"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+      - name: Publish verified tarball using npm Trusted Publishing
+        if: steps.gate.outputs.publish == 'true'
+        run: npm publish "./$FILE" --ignore-scripts --provenance --access public --tag latest --registry=https://registry.npmjs.org/
+      - name: Verify the public release
+        if: steps.gate.outputs.publish == 'true'
+        run: |
+          for attempt in {1..18}; do
+            if [[ "$(npm view mcp-test-lab@latest version --prefer-online --fetch-retries=0)" == "$VERSION" ]] &&
+               [[ "$(npm view "mcp-test-lab@$VERSION" dist.integrity --prefer-online --fetch-retries=0)" == "$INTEGRITY" ]]; then
+              echo "Published [mcp-test-lab@$VERSION](https://www.npmjs.com/package/mcp-test-lab/v/$VERSION) from $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Public version or integrity could not be verified"
+          exit 1

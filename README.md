@@ -163,6 +163,8 @@ The dashboard listens on IPv4 loopback only. One Node process shares one active 
 
 ## Development
 
+[CI and npm releases](https://github.com/cute-baobao/mcp-test-lab/blob/main/CONTRIBUTING.md) covers dependency audits, cross-platform installation checks and automatic publication from `main`.
+
 To change the source, use the following setup. With nvm, run `nvm install` in the checkout. macOS users can also double-click [启动 MCP Test Lab.command](https://github.com/cute-baobao/mcp-test-lab/blob/main/启动%20MCP%20Test%20Lab.command).
 
 ```sh
@@ -173,6 +175,8 @@ npm start
 ```
 
 ```sh
+npm run check:source
+npm run check:audit
 npm run check
 npm run test:package
 npx playwright install chromium --only-shell
