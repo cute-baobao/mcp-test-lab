@@ -119,7 +119,7 @@ jobs:
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       github.repository == 'cute-baobao/mcp-test-lab' && needs.candidate.outputs.repeat == 'false'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     environment: npm
     permissions:
       contents: read
@@ -164,14 +164,23 @@ jobs:
         run: npm publish "./$FILE" --ignore-scripts --provenance --access public --tag latest --registry=https://registry.npmjs.org/
       - name: Verify the public release
         if: steps.gate.outputs.publish == 'true'
+        timeout-minutes: 11
+        env:
+          NPM_CONFIG_FETCH_RETRIES: 0
+          NPM_CONFIG_FETCH_TIMEOUT: 10000
         run: |
-          for attempt in {1..18}; do
-            if [[ "$(npm view mcp-test-lab@latest version --prefer-online --fetch-retries=0)" == "$VERSION" ]] &&
-               [[ "$(npm view "mcp-test-lab@$VERSION" dist.integrity --prefer-online --fetch-retries=0)" == "$INTEGRITY" ]]; then
+          # npm can acknowledge a signed upload minutes before it becomes public.
+          deadline=$((SECONDS + 600))
+          while (( SECONDS < deadline )); do
+            if latest=$(npm view mcp-test-lab@latest version --prefer-online) &&
+               [[ "$latest" == "$VERSION" ]] &&
+               integrity=$(npm view "mcp-test-lab@$VERSION" dist.integrity --prefer-online) &&
+               [[ "$integrity" == "$INTEGRITY" ]]; then
               echo "Published [mcp-test-lab@$VERSION](https://www.npmjs.com/package/mcp-test-lab/v/$VERSION) from $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            sleep 5
+            echo "Waiting for mcp-test-lab@$VERSION and its integrity to appear on npm (latest: ${latest:-unavailable})."
+            sleep 10
           done
-          echo "::error::Public version or integrity could not be verified"
+          echo "::error::Could not verify mcp-test-lab@$VERSION and its integrity within 10 minutes."
           exit 1
