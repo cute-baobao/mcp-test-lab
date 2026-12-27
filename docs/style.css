@@ -565,3 +565,59 @@ article + #guides {
     display: none;
   }
 }
+[hidden] {
+  display: none !important;
+}
+#choices {
+  position: fixed;
+  z-index: 3;
+  bottom: 16px;
+  right: 16px;
+  width: min(395px, calc(100% - 32px));
+  max-height: 78vh;
+  overflow: auto;
+  padding: 18px 20px;
+  background: white;
+  border: 1px solid #bacfc5;
+  box-shadow: 0 8px 26px #123e3521;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.48;
+}
+#choices p {
+  margin: 6px 0;
+  color: var(--sub);
+}
+#choices a,
+#preferences {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--accent);
+  font-size: 13px;
+}
+#choices > div {
+  display: flex;
+  gap: 12px;
+  margin-top: 13px;
+}
+#choices button {
+  border: 1px solid var(--accent);
+  flex: 1;
+  color: var(--accent);
+  border-radius: 6px;
+  font-weight: 600;
+  height: 40px;
+}
+#choices #accept {
+  color: white;
+  background: var(--accent);
+}
+#preferences {
+  margin: 0 auto;
+  height: 44px;
+  width: auto;
+  padding: 0 12px;
+}
+#notice {
+  z-index: 4;
+}

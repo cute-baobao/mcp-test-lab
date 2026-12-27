@@ -7,6 +7,7 @@ document.addEventListener("click", async (event) => {
     zh = document.documentElement.lang === "zh-CN";
   try {
     await navigator.clipboard.writeText(code.textContent);
+    document.dispatchEvent(new Event("command-copied"));
     notice.textContent = zh ? "已复制命令" : "Command copied";
   } catch {
     const range = document.createRange();

@@ -85,6 +85,8 @@ for (const zh of [false, true]) {
     };
     const html = `<!doctype html>
 <html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+${!g && !zh ? '<meta name="google-site-verification" content="dzQ_s_sBQGpL_rZY6EbDhhGk3fJ0vlkSkGpwPT8GQJI">' : ""}
+<meta name="referrer" content="strict-origin"><script src="${base}analytics.js" defer></script>
 <title>${name}</title><meta name="description" content="${summary}"><meta name="theme-color" content="#f8faf6">
 <link rel="canonical" href="${url}"><link rel="alternate" hreflang="en" href="${base + suffix}"><link rel="alternate" hreflang="zh-CN" href="${base + "zh/" + suffix}"><link rel="alternate" hreflang="x-default" href="${base + suffix}">
 <meta property="og:type" content="${g ? "article" : "website"}"><meta property="og:site_name" content="MCP Test Lab"><meta property="og:title" content="${name}"><meta property="og:description" content="${summary}"><meta property="og:url" content="${url}"><meta property="og:locale" content="${loc}"><meta property="og:image" content="${base + shot}"><meta name="twitter:card" content="summary_large_image">
@@ -95,6 +97,13 @@ for (const zh of [false, true]) {
 <a class="language" href="${other}" lang="${t("zh-CN", "en")}">${globe} ${t("中文", "English")}</a><a class="github" aria-label="GitHub" href="${repo}">${gh}<span>GitHub</span></a></nav></header>
 <main>${g ? `<article><a class="eyebrow" href="${home}#guides">← ${guide}</a><h1>${g.title}</h1><p class="lead">${g.desc}</p>${g.body}</article>${directory(g.slug)}` : main}</main>
 <footer><div><span>MCP Test Lab · <a href="${repo}/blob/main/LICENSE">MIT</a></span><a href="${docs}">${doc}</a><a href="${npm}">npm</a><a href="${repo}/issues">${t("Issues", "反馈")}</a><a href="${base}sitemap.xml">${t("Sitemap", "站点地图")}</a></div></footer>
+<aside id="choices" hidden aria-labelledby="choices-label">
+<strong id="choices-label">${t("Allow site analytics?", "允许网站统计吗？")}</strong>
+<p>${t("Google Analytics uses cookies to measure visits, referral sources, command copies and clicks to GitHub or npm. The local inspector is never tracked. Change your choice in the footer.", "Google Analytics 使用 Cookie 统计官网访问、来源、命令复制和前往 GitHub 或 npm 的点击。本地调试台不接入统计。可在页脚更改选择。")}</p>
+<a href="https://policies.google.com/technologies/partner-sites">${t("How Google uses data", "Google 如何使用数据")}</a>
+<div><button id="decline">${t("Decline", "拒绝")}</button><button id="accept">${t("Allow", "允许")}</button></div>
+</aside>
+<button hidden id="preferences">${t("Analytics settings", "统计设置")}</button>
 <span id="notice" role="status"></span></body></html>`;
     const path = "docs/" + t("", "zh/") + suffix;
     mkdirSync(path, { recursive: true });
