@@ -86,19 +86,31 @@ export function displayResource(s) {
 }
 
 // Only connection credentials are known here. Tool payloads are user data.
-export function scrub(value, secrets) {
+export function scrub(value, secrets, { keys = false } = {}) {
   const values = [
     ...new Set(secrets.filter((s) => typeof s === "string" && s)),
   ].sort((a, b) => b.length - a.length);
   if (!values.length) return value;
+  function redact(text) {
+    for (const s of values) {
+      if (s === text) return "[redacted]";
+      if (s.length >= 4) text = text.replaceAll(s, "[redacted]");
+    }
+    return text;
+  }
   return JSON.parse(
-    JSON.stringify(value, (key, v) => {
-      if (typeof v !== "string") return v;
-      for (const s of values) {
-        if (s === v) return "[redacted]";
-        if (s.length >= 4) v = v.replaceAll(s, "[redacted]");
-      }
-      return v;
+    JSON.stringify(value, (_, item) => {
+      if (typeof item === "string") return redact(item);
+      // An echo server may also include a credential in a JSON property name.
+      if (
+        keys &&
+        object(item) &&
+        Object.keys(item).some((key) => redact(key) !== key)
+      )
+        return Object.fromEntries(
+          Object.entries(item).map(([key, v]) => [redact(key), v]),
+        );
+      return item;
     }),
   );
 }

@@ -6,6 +6,13 @@ import { parseArgs } from "node:util";
 const help = [
   "MCP Test Lab",
   "",
+  "  npx mcp-test-lab inspect --demo --json",
+  "  npx mcp-test-lab list tools --url URL --json",
+  "  npx mcp-test-lab list resources|templates|prompts --demo --json",
+  "  npx mcp-test-lab call NAME --stdio PROFILE --args JSON --json",
+  "  Headless commands support --demo, --url URL [--sse] or --stdio NAME.",
+  "  Use COMMAND --help for timeout, protocol and JSON options.",
+  "",
   "  npx mcp-test-lab [--port 47831] [--config FILE] [--no-open]",
   "  npx mcp-test-lab cases --demo",
   "  npx mcp-test-lab cases FILE.json --url URL [--sse]",
@@ -27,12 +34,12 @@ if (major < 22 || (major === 22 && minor < 12)) {
 }
 
 const args = process.argv.slice(2);
-const cases = args[0] === "cases";
+const headless = ["inspect", "list", "call", "cases"].includes(args[0]);
 let port;
 async function main() {
-  if (cases) {
-    const { casesCli } = await import("../cases.mjs");
-    return casesCli(args.slice(1), { installed: true });
+  if (headless) {
+    const { runCli } = await import("../cli.mjs");
+    return runCli(args);
   }
   const { values } = parseArgs({
     args,
@@ -89,30 +96,44 @@ async function main() {
 try {
   await main();
 } catch (e) {
-  const { Notice } = await import("../common.mjs");
-  const message =
-    e instanceof Notice
-      ? e.message
-      : e.code === "EADDRINUSE"
-        ? "Port " +
-          port +
-          " is busy. Stop the other server or choose --port " +
-          (port === 65535 ? 47831 : port + 1) +
-          "."
-        : e.code === "EACCES"
-          ? "Permission denied. Check file access and port permissions."
-          : e.code === "ENOENT"
-            ? "Case file or local command not found."
-            : e.code?.startsWith("ERR_PARSE_ARGS")
-              ? "Invalid arguments. Run mcp-test-lab " +
-                (cases ? "cases " : "") +
-                "--help."
-              : e.code === "ERR_MODULE_NOT_FOUND"
-                ? "Missing dependencies. Check your npm installation."
-                : "Unable to " +
-                  (cases
-                    ? "run cases. Check the case file and target."
-                    : "start. Check the configuration and port.");
-  console.error("MCP Test Lab: " + message);
-  process.exitCode = cases ? 2 : 1;
+  if (headless && args.includes("--json")) {
+    console.log(
+      JSON.stringify({
+        command: args[0],
+        ok: false,
+        kind: "setup_error",
+        error: {
+          message: "Unable to load the CLI. Check package installation.",
+        },
+      }),
+    );
+    process.exitCode = 2;
+  } else {
+    const { Notice } = await import("../common.mjs");
+    const message =
+      e instanceof Notice
+        ? e.message
+        : e.code === "EADDRINUSE"
+          ? "Port " +
+            port +
+            " is busy. Stop the other server or choose --port " +
+            (port === 65535 ? 47831 : port + 1) +
+            "."
+          : e.code === "EACCES"
+            ? "Permission denied. Check file access and port permissions."
+            : e.code === "ENOENT"
+              ? "Case file or local command not found."
+              : e.code?.startsWith("ERR_PARSE_ARGS")
+                ? "Invalid arguments. Run mcp-test-lab " +
+                  (headless ? args[0] + " " : "") +
+                  "--help."
+                : e.code === "ERR_MODULE_NOT_FOUND"
+                  ? "Missing dependencies. Check your npm installation."
+                  : "Unable to " +
+                    (headless
+                      ? "run the command. Check the case file and target."
+                      : "start. Check the configuration and port.");
+    console.error("MCP Test Lab: " + message);
+    process.exitCode = headless ? 2 : 1;
+  }
 }

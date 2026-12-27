@@ -26,6 +26,8 @@ const npm = process.env.npm_execpath;
 assert.ok(npm, "Run via npm run test:package");
 const env = { ...process.env, HOME: temp, USERPROFILE: temp, CI: "true" };
 delete env.MCP_LAB_CONFIG;
+delete env.MCP_LAB_BEARER;
+delete env.MCP_LAB_HEADERS;
 delete env.PORT;
 const execute = (args) =>
   run(process.execPath, args, { cwd, env, timeout: 30000 });
@@ -36,7 +38,7 @@ async function verifyDashboard(entry) {
   const port = String(probe.address().port);
   await new Promise((resolve) => probe.close(resolve));
   const base = "http://127.0.0.1:" + port;
-  const child = spawn(process.execPath, [entry, "--no-open", "--port", port], {
+  const child = spawn(process.execPath, [entry, "--port", port], {
     cwd,
     env,
     stdio: ["ignore", "pipe", "inherit"],
@@ -197,6 +199,43 @@ try {
       (await execute([entry, "cases", ...args])).stdout,
       /6\/6 passed/,
     );
+  // Resolve the package bin the way npx does, from an isolated consumer project.
+  async function json(...args) {
+    const { stdout, stderr } = await execute([
+      npm,
+      "exec",
+      "--offline",
+      "--",
+      "mcp-test-lab",
+      ...args,
+      "--json",
+    ]);
+    assert.equal(stderr.trim(), "");
+    const output = JSON.parse(stdout);
+    assert.equal(output.ok, true);
+    return output.result;
+  }
+  assert.equal((await json("inspect", "--demo")).server.name, "lab-demo");
+  assert.equal(
+    (await json("list", "tools", "--stdio", "lab-stdio")).tools.length,
+    4,
+  );
+  const calculation = await json(
+    "call",
+    "calculate",
+    "--demo",
+    "--args",
+    JSON.stringify({ a: 24, operation: "add", b: 18 }),
+  );
+  assert.equal(calculation.structuredContent.value, 42);
+  assert.equal(
+    (await json("cases", "my cases.json", "--stdio", "lab-stdio")).passed,
+    6,
+  );
+  await assert.rejects(
+    execute([entry, "call", "calculate", "--demo", "--json"]),
+    (e) => e.code === 2 && JSON.parse(e.stdout).kind === "schema_error",
+  );
   await verifyDashboard(entry);
   console.log(
     "Package OK · npm executable, built assets, config isolation, HTTP, stdio, CLI cases and shutdown",

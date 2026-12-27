@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { once } from "node:events";
 import { hash, random } from "./common.mjs";
 import { demoPeer } from "./examples/demo-rpc.mjs";
 export async function demoServer(ttl = 45) {
@@ -121,7 +122,8 @@ export async function demoServer(ttl = 45) {
       else send(400, {});
     }
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
   origin = "http://127.0.0.1:" + server.address().port;
   return {
     origin,

@@ -7,9 +7,85 @@
 
 [English](README.md) · **简体中文** · [快速开始](#快速开始) · [回归测试](#回归测试) · [参与贡献](CONTRIBUTING.md)
 
-一个本地运行的开源 **MCP 测试工具与调试客户端**。连接 Model Context Protocol 服务，浏览工具，填写参数，发送请求，检查 JSON-RPC 原文。调试完成后，可以导出用例，在命令行和 CI 中重复验证。体验本地示例无需模型、API 账号或浏览器扩展。
+面向 AI 编程助手、开发者和 CI 的本地开源 **MCP 命令行测试工具**，也提供可选的浏览器调试台。发现工具、检查 Schema、发起调用，再用 JSON 用例做回归测试。内置示例无需模型或 API 密钥。
 
 ## 快速开始
+
+### 面向 Agent 和 CI 的无界面 CLI
+
+需要 Node.js 22.12+ 和 npm。命令行和调试台共用一个包。**在这次改动发布前**，请在当前仓库运行 `npm ci`，把下方命令的 `npx mcp-test-lab` 换成 `node bin/mcp-test-lab.mjs`。使用安装包时，请确认 `--help` 已列出 `inspect`。AI 编程助手可以参考[仓库内的 Skill](.agents/skills/mcp-test-lab/SKILL.md)。
+
+```sh
+npx mcp-test-lab inspect --demo --json
+npx mcp-test-lab list tools --demo --json
+npx mcp-test-lab call calculate --demo --args '{"a":24,"operation":"add","b":18}' --timeout 5000 --json
+npx mcp-test-lab cases --demo --json
+```
+
+以上命令不会启动调试台或浏览器。示例只会临时启动本机 MCP 服务。`inspect` 返回握手方法、服务信息、协商协议、能力和工具。`list tools` 会自动翻页，返回工具及其 Schema，不调用工具。重复游标、超过 100 页或超过 10,000 项都会让发现操作失败。
+
+`call` 按名称查找唯一工具，按输入 Schema 校验 JSON 对象后发送一次调用。支持 draft 7 和 2020-12，校验最多耗时 3 秒。默认参数为 `{}`，也可用 `--args -` 从标准输入读取 JSON。上述加法命令退出码为 0。
+
+```json
+{
+  "command": "call",
+  "ok": true,
+  "kind": "success",
+  "result": {
+    "content": [{ "type": "text", "text": "42" }],
+    "structuredContent": { "value": 42 }
+  }
+}
+```
+
+即使 HTTP 返回 200，JSON-RPC 仍可能报错。以下命令退出码为 1。
+
+```sh
+npx mcp-test-lab call fail --demo --args '{"kind":"rpc"}' --json
+```
+
+```json
+{
+  "command": "call",
+  "ok": false,
+  "kind": "rpc_error",
+  "error": {
+    "message": "The server returned a JSON-RPC error.",
+    "http": 200,
+    "code": -32602
+  }
+}
+```
+
+`--json` 模式下，无论成功还是失败，标准输出都只有一份 JSON。加上 `--progress` 后，数字进度写入标准错误。`--timeout` 以毫秒为单位，范围 1,000–300,000，分别作用于连接、每页发现和单次请求，也会限制用例中更长的超时。SDK 的协商时限可能更短。超时无法撤销已发生的操作。
+
+| 退出码 | 含义                                                                                                |
+| ------ | --------------------------------------------------------------------------------------------------- |
+| 0      | 发现或调用成功，或所有用例都符合预期。                                                              |
+| 1      | 连接后操作失败，包括 `tool_error`、`rpc_error`、`input_required`、`timeout` 或 `assertion_failed`。 |
+| 2      | 命令或文件无效、`schema_error` 或启动失败。连接失败时包含 `phase: "connect"`。                      |
+
+连接和请求阶段均可能出现 `auth_error`（HTTP 401/403）或 `transport_error`，请检查 `kind`。套件返回 `result.passed`、`result.failed` 和各用例结果。预期内的错误可以通过测试。为保留负向测试能力，cases 直接重放你审查过的请求。
+
+```sh
+npx mcp-test-lab list tools --stdio lab-stdio --json
+npx mcp-test-lab list resources --demo --json
+npx mcp-test-lab list templates --demo --json
+npx mcp-test-lab list prompts --demo --json
+```
+
+每次只选择一个目标。测试自己的服务时，替换端点、已发现的工具名和已审查的用例文件。旧版 SSE 在 `--url` 后加 `--sse`。本地命令使用 `--stdio NAME --config FILE`，请先检查配置，即使只做发现也会启动该进程。
+
+```sh
+npx mcp-test-lab inspect --url http://127.0.0.1:3000/mcp --json
+npx mcp-test-lab list tools --url http://127.0.0.1:3000/mcp --json
+npx mcp-test-lab call calculate --url http://127.0.0.1:3000/mcp --args '{"a":24,"operation":"add","b":18}' --json
+npx mcp-test-lab cases mcp-cases.json --url http://127.0.0.1:3000/mcp --json
+```
+
+HTTP 凭据通过 `MCP_LAB_BEARER` 或 JSON 对象形式的 `MCP_LAB_HEADERS` 传入。无界面 CLI 不会开启 OAuth 登录窗口，也不会在认证失败后自动重放工具调用。请勿把秘密写入命令行、用例名称、断言路径或 URL。成功调用会输出工具结果，可能包含隐私数据，请避免直接写入 CI 日志。
+
+### 可选的图形调试台
 
 需要 [Node.js](https://nodejs.org/) **22.12 或更新版本**和 npm。在任意目录运行下方命令，无需克隆仓库或全局安装。
 

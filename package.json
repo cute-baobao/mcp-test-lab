@@ -31,6 +31,8 @@
   "files": [
     "bin/mcp-test-lab.mjs",
     "cases.mjs",
+    "cli.mjs",
+    "cli-schema.mjs",
     "common.mjs",
     "daily.mjs",
     "demo.mjs",
@@ -68,6 +70,7 @@
     "check:audit": "npm audit --audit-level=low --registry=https://registry.npmjs.org/ && npm audit signatures --registry=https://registry.npmjs.org/"
   },
   "dependencies": {
+    "@cfworker/json-schema": "^4.2.0",
     "@modelcontextprotocol/client": "^2.6.0",
     "zod": "^4.2.0"
   },
@@ -75,7 +78,6 @@
     "@napi-rs/keyring": "^2.1.3"
   },
   "devDependencies": {
-    "@cfworker/json-schema": "^4.2.0",
     "@fontsource-variable/inter": "^6.0.0",
     "@fontsource/ibm-plex-mono": "^6.0.0",
     "@modelcontextprotocol/server": "^2.6.0",

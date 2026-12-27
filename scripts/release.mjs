@@ -50,6 +50,8 @@ export function reviewArchive(files) {
     "README.zh-CN.md",
     "bin/mcp-test-lab.mjs",
     "cases.mjs",
+    "cli.mjs",
+    "cli-schema.mjs",
     "common.mjs",
     "daily.mjs",
     "demo.mjs",

@@ -128,20 +128,25 @@ export class McpSession {
     this.handshake = [];
   }
 
-  clean(value) {
+  clean(value, options) {
     const s = this.config;
     const query =
       s.transport !== "stdio" ? new URL(s.resource).searchParams : null;
-    return scrub(value, [
-      s.at,
-      s.rt,
-      ...Object.values(s.headers || {}),
-      ...Object.values(this.profile?.env || {}),
-      ...Array.from(query?.values() || []).flatMap((v) => [
-        v,
-        encodeURIComponent(v),
-      ]),
-    ]);
+    return scrub(
+      value,
+      [
+        s.at,
+        s.rt,
+        ...Object.values(s.headers || {}),
+        ...Object.values(s.headers || {}).map((value) => value.trim()),
+        ...Object.values(this.profile?.env || {}),
+        ...Array.from(query?.values() || []).flatMap((v) => [
+          v,
+          encodeURIComponent(v),
+        ]),
+      ],
+      options,
+    );
   }
 
   event(method, params) {
@@ -200,6 +205,7 @@ export class McpSession {
       const signals = [
         init.signal,
         timer,
+        this.connectSignal,
         init.method === "POST" && active?.controller.signal,
       ].filter(Boolean);
       const response = await fetch(dest, {
@@ -245,7 +251,7 @@ export class McpSession {
     return new Transport(url, { fetch: fetchMcp });
   }
 
-  async open() {
+  async open({ timeout = 20000 } = {}) {
     const mode =
       this.config.transport === "sse"
         ? "legacy"
@@ -258,7 +264,10 @@ export class McpSession {
         versionNegotiation: {
           mode,
           probe: {
-            timeoutMs: this.config.transport === "stdio" ? 3000 : 12000,
+            timeoutMs: Math.min(
+              timeout,
+              this.config.transport === "stdio" ? 3000 : 12000,
+            ),
           },
         },
         logger: {},
@@ -295,16 +304,21 @@ export class McpSession {
       this.online = false;
     };
     client.onerror = () => {}; // The caller receives typed failures. Never print raw peer data.
-    const timeout = 20000;
+    const controller = new AbortController();
+    this.connectSignal = controller.signal;
     let timer;
     try {
       await Promise.race([
-        client.connect(transport, { timeout: 15000 }),
+        client.connect(transport, { timeout: Math.min(15000, timeout) }),
         new Promise((_, reject) => {
-          timer = setTimeout(
-            () => reject(new Notice("MCP connection timed out.")),
-            timeout,
-          );
+          timer = setTimeout(() => {
+            const failure = new DOMException(
+              "MCP connection timed out.",
+              "TimeoutError",
+            );
+            reject(failure);
+            controller.abort(failure);
+          }, timeout);
         }),
       ]);
       this.online = true;
@@ -319,8 +333,9 @@ export class McpSession {
     } catch (e) {
       const err = describeError(e, this.status);
       await this.close();
-      throw new Notice(err.message);
+      throw Object.assign(new Notice(err.message), { code: err.code });
     } finally {
+      this.connectSignal = undefined;
       clearTimeout(timer);
     }
   }
@@ -391,6 +406,7 @@ export class McpSession {
                 ? update.message.slice(0, 256)
                 : undefined,
           });
+          this.onProgress?.(active.progress);
         };
       const req = { method, params };
       if (notification) {
@@ -417,18 +433,20 @@ export class McpSession {
     } finally {
       this.active = null;
     }
-    return this.clean({
+    return {
       kind,
-      time: Date.now(),
-      duration: Math.round(performance.now() - start),
-      http: active.status,
-      request: active.request,
-      response: active.response,
-      error,
-    });
+      ...this.clean({
+        time: Date.now(),
+        duration: Math.round(performance.now() - start),
+        http: active.status,
+        request: active.request,
+        response: active.response,
+        error,
+      }),
+    };
   }
 
-  async catalog() {
+  async catalog({ only, timeout = 15000, strict = false } = {}) {
     const result = {
       tools: [],
       resources: [],
@@ -437,6 +455,7 @@ export class McpSession {
       warnings: [],
     };
     for (const [capability, method, key] of catalogMethods) {
+      if (only && key !== only) continue;
       if (!this.info.capabilities[capability]) continue;
       const seen = new Set();
       let cursor;
@@ -444,17 +463,23 @@ export class McpSession {
         const call = await this.execute({
           method,
           params: cursor === undefined ? {} : { cursor },
-          timeout: 15000,
+          timeout,
         });
         if (call.kind === "cancelled") throw new Notice("Request cancelled.");
         const page = call.response?.result;
         if (call.kind !== "success" || !Array.isArray(page?.[key])) {
+          if (strict)
+            throw Object.assign(new Notice("Catalog request failed."), {
+              report: call,
+            });
           result.warnings.push({
             method,
             message: call.error?.message || "Invalid list response.",
           });
           break;
         }
+        if (strict && result[key].length + page[key].length > 10000)
+          throw new Notice("Catalog exceeds the item limit.");
         for (const item of page[key]) {
           if (key === "resourceTemplates") {
             try {
@@ -472,6 +497,10 @@ export class McpSession {
           seen.size >= 99 ||
           result[key].length >= 10000
         ) {
+          if (strict)
+            throw new Notice(
+              "Pagination stopped at a repeated cursor or catalog limit.",
+            );
           result.warnings.push({
             method,
             message:

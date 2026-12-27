@@ -7,9 +7,85 @@
 
 **English** · [简体中文](https://github.com/cute-baobao/mcp-test-lab/blob/main/README.zh-CN.md) · [Quick start](#quick-start) · [Regression tests](#regression-tests) · [Contributing](https://github.com/cute-baobao/mcp-test-lab/blob/main/CONTRIBUTING.md)
 
-A local, open-source **MCP inspector and test client** for the Model Context Protocol. Connect to an MCP server, explore its tools, run a request and inspect the JSON-RPC exchange. Export repeatable cases for the command line or CI. No model, API account or browser extension is required for the demo.
+A local, open-source **MCP CLI and optional browser inspector** for coding agents, developers and CI. Discover tools, check schemas, call a tool and replay JSON test cases. The built-in demo works without a model or API key.
 
 ## Quick start
+
+### Headless CLI for agents and CI
+
+Use Node.js 22.12+ with npm. The CLI and dashboard share one package. **For this checkout before release**, run `npm ci` and replace `npx mcp-test-lab` with `node bin/mcp-test-lab.mjs`. For the package examples below, use a build whose `--help` lists `inspect`. See the [repository skill](.agents/skills/mcp-test-lab/SKILL.md) for the agent workflow.
+
+```sh
+npx mcp-test-lab inspect --demo --json
+npx mcp-test-lab list tools --demo --json
+npx mcp-test-lab call calculate --demo --args '{"a":24,"operation":"add","b":18}' --timeout 5000 --json
+npx mcp-test-lab cases --demo --json
+```
+
+These commands start no dashboard or browser. The demo starts a temporary loopback MCP server. `inspect` returns handshake methods, server info, negotiated protocol, capabilities and tools. `list tools` follows cursors and returns the advertised schemas without invoking tools. Repeated cursors, more than 100 pages or more than 10,000 entries fail discovery.
+
+`call` looks up a unique tool, checks the JSON object against its input schema (draft 7 or 2020-12, up to 3 seconds for validation), then sends one call. Arguments default to `{}`. Use `--args -` for JSON on stdin. The calculation exits 0.
+
+```json
+{
+  "command": "call",
+  "ok": true,
+  "kind": "success",
+  "result": {
+    "content": [{ "type": "text", "text": "42" }],
+    "structuredContent": { "value": 42 }
+  }
+}
+```
+
+An HTTP 200 can carry an RPC error. This command exits 1.
+
+```sh
+npx mcp-test-lab call fail --demo --args '{"kind":"rpc"}' --json
+```
+
+```json
+{
+  "command": "call",
+  "ok": false,
+  "kind": "rpc_error",
+  "error": {
+    "message": "The server returned a JSON-RPC error.",
+    "http": 200,
+    "code": -32602
+  }
+}
+```
+
+With `--json`, parse one document from stdout, even on failure. Add `--progress` for numeric progress on stderr. The optional `--timeout` is in milliseconds (1,000–300,000) per operation, including connection and each page. It caps longer case timeouts. SDK negotiation limits can be shorter. A timeout cannot undo work.
+
+| Exit | Meaning                                                                                                                    |
+| ---- | -------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Successful discovery or call, or all cases matched their expectations.                                                     |
+| 1    | Operation failed after connection, including `tool_error`, `rpc_error`, `input_required`, `timeout` or `assertion_failed`. |
+| 2    | Invalid command or file, `schema_error`, or setup failure. Connection failures include `phase: "connect"`.                 |
+
+Check `kind` for `auth_error` (HTTP 401/403) or `transport_error` at either stage. A suite reports `result.passed`, `result.failed` and per-case outcomes. A deliberate expected error can pass. Reviewed cases replay requests directly so that negative tests remain possible.
+
+```sh
+npx mcp-test-lab list tools --stdio lab-stdio --json
+npx mcp-test-lab list resources --demo --json
+npx mcp-test-lab list templates --demo --json
+npx mcp-test-lab list prompts --demo --json
+```
+
+Select exactly one target. For your own service, substitute its endpoint, a listed tool and a reviewed case file. Add `--sse` to `--url` for legacy SSE. For local commands use `--stdio NAME --config FILE` with a trusted profile. Even discovery starts the configured process.
+
+```sh
+npx mcp-test-lab inspect --url http://127.0.0.1:3000/mcp --json
+npx mcp-test-lab list tools --url http://127.0.0.1:3000/mcp --json
+npx mcp-test-lab call calculate --url http://127.0.0.1:3000/mcp --args '{"a":24,"operation":"add","b":18}' --json
+npx mcp-test-lab cases mcp-cases.json --url http://127.0.0.1:3000/mcp --json
+```
+
+Supply HTTP credentials through `MCP_LAB_BEARER` or a JSON object in `MCP_LAB_HEADERS`. The headless CLI never opens an OAuth login or automatically resends a tool call after authentication failure. Keep secrets out of arguments, case names, pointers and URLs. Successful calls print tool results, which may contain private data. Avoid logging them in CI.
+
+### Optional dashboard
 
 With [Node.js](https://nodejs.org/) **22.12+** and npm, run the following from any directory. No clone, global installation or build step is required.
 
