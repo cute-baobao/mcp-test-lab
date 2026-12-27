@@ -34,7 +34,7 @@ jobs:
       - run: npm run cases -- examples/smoke.json --demo
       - run: npm run cases -- examples/smoke.json --stdio lab-stdio
         env:
-          MCP_LAB_CONFIG: servers.example.json
+          MCP_LAB_CONFIG: examples/servers.example.json
       - name: Install Chromium
         if: matrix.node == 24
         run: npx playwright install --with-deps chromium --only-shell
@@ -67,7 +67,7 @@ jobs:
       - run: npm run check:audit
       - run: npm run build
       - id: pack
-        run: node scripts/release.mjs
+        run: node --experimental-strip-types scripts/release.ts
       - name: Preview npm publication
         env:
           FILE: ${{ steps.pack.outputs.file }}

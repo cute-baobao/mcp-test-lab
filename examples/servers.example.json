@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "lab-stdio": {
+      "cwd": "..",
+      "command": "node",
+      "args": ["lib/examples/stdio.js"]
+    }
+  }
+}

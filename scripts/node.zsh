@@ -9,7 +9,7 @@ if ! lab_node_ready && [[ -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ]]; then
   if ! lab_node_ready; then nvm use node >/dev/null 2>&1 || true; fi
 fi
 if ! lab_node_ready; then
-  echo '请先安装 Node.js 22.12 或更高版本 / Install Node.js 22.12 or newer.'
+  echo 'Install Node.js 22.12 or newer.'
   exit 1
 fi
 if [[ ! -d node_modules/@modelcontextprotocol/client ]]; then npm ci; fi

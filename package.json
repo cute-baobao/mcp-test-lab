@@ -1,6 +1,6 @@
 {
   "name": "mcp-test-lab",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Local MCP CLI and browser inspector for coding agents, developers and CI. Discover tools, validate calls and run JSON regression tests over stdio, Streamable HTTP or SSE.",
   "license": "MIT",
   "author": "cute-baobao",
@@ -27,25 +27,28 @@
     "developer-tools"
   ],
   "type": "module",
+  "imports": {
+    "#manifest": "./package.json"
+  },
   "bin": {
-    "mcp-test-lab": "bin/mcp-test-lab.mjs"
+    "mcp-test-lab": "lib/bin/mcp-test-lab.js"
   },
   "files": [
-    "bin/mcp-test-lab.mjs",
-    "cases.mjs",
-    "cli.mjs",
-    "cli-schema.mjs",
-    "common.mjs",
-    "daily.mjs",
-    "demo.mjs",
-    "lab.mjs",
-    "mcp.mjs",
-    "oauth.mjs",
-    "profiles.mjs",
-    "server.mjs",
-    "examples/demo-rpc.mjs",
+    "lib/bin/mcp-test-lab.js",
+    "lib/src/cases.js",
+    "lib/src/cli.js",
+    "lib/src/cli-schema.js",
+    "lib/src/common.js",
+    "lib/src/daily.js",
+    "lib/src/demo.js",
+    "lib/src/lab.js",
+    "lib/src/mcp.js",
+    "lib/src/oauth.js",
+    "lib/src/profiles.js",
+    "lib/src/server.js",
+    "lib/examples/demo-rpc.js",
     "examples/smoke.json",
-    "examples/stdio.mjs",
+    "lib/examples/stdio.js",
     "dist/index.html",
     "dist/lab.svg",
     "dist/third-party-licenses.txt",
@@ -60,16 +63,18 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs",
-    "cases": "node cases.mjs",
+    "test": "npm run build:node && tsx --test test/*.test.ts",
+    "cases": "npm run build:node --silent && node lib/src/cases.js",
     "test:e2e": "playwright test",
-    "build": "vite build",
-    "start": "npm run build && node server.mjs",
-    "check": "prettier --check . && npm test && npm run build",
+    "build": "npm run build:node && vite build",
+    "start": "npm run build && node lib/src/server.js",
+    "check": "prettier --check . && npm run typecheck && npm test && vite build",
     "prepare": "npm run build",
-    "test:package": "node scripts/test-package.mjs",
-    "check:source": "node scripts/audit-source.mjs",
-    "check:audit": "npm audit --audit-level=low --registry=https://registry.npmjs.org/ && npm audit signatures --registry=https://registry.npmjs.org/"
+    "test:package": "node --experimental-strip-types scripts/test-package.ts",
+    "check:source": "node --experimental-strip-types scripts/audit-source.ts",
+    "check:audit": "npm audit --audit-level=low --registry=https://registry.npmjs.org/ && npm audit signatures --registry=https://registry.npmjs.org/",
+    "build:node": "tsc -p tsconfig.node.json && node -e \"require('node:fs').chmodSync('lib/bin/mcp-test-lab.js', 0o755)\"",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@cfworker/json-schema": "^4.2.0",
@@ -84,10 +89,15 @@
     "@fontsource/ibm-plex-mono": "^6.0.0",
     "@modelcontextprotocol/server": "^2.6.0",
     "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "lucide-react": "^1.95.0",
     "prettier": "^3.10.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tsx": "^4.23.16",
+    "typescript": "5.9",
     "vite": "^7.3.8"
   }
 }

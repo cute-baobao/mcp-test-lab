@@ -141,7 +141,7 @@ npx mcp-test-lab@latest
 npx mcp-test-lab --config ./servers.local.json
 ```
 
-npx 不会自动加载当前目录的命令。下方是自定义配置示例，将 `./my-server.mjs` 换成自己的服务路径。从源码运行时，默认读取仓库目录的 `servers.local.json`，可先复制 [servers.example.json](servers.example.json) 体验内置服务。
+npx 不会自动加载当前目录的命令。下方是自定义配置示例，将 `./my-server.mjs` 换成自己的服务路径。从源码运行时，默认读取仓库目录的 `servers.local.json`，要体验内置服务，可在仓库根目录执行 `MCP_LAB_CONFIG=examples/servers.example.json npm start`，直接加载[示例配置](examples/servers.example.json)。
 
 ```json
 {
@@ -241,7 +241,7 @@ npx mcp-test-lab cases mcp-cases.json --stdio lab-stdio
 
 [自动检查与发布](CONTRIBUTING.md)介绍依赖审计、跨平台安装验证和 `main` 自动发布规则。
 
-需要修改源码时，可按以下步骤启动。使用 nvm 时可在仓库目录执行 `nvm install`。macOS 也可双击 [启动 MCP Test Lab.command](启动%20MCP%20Test%20Lab.command)。
+命令行、服务端、调试台和测试均采用 TypeScript 开发。执行 `npm run typecheck` 可检查类型。使用 nvm 时可在仓库目录执行 `nvm install`。macOS 也可双击 [start.command](scripts/macos/start.command)。
 
 ```sh
 git clone https://github.com/cute-baobao/mcp-test-lab.git
@@ -259,6 +259,6 @@ npx playwright install chromium --only-shell
 npm run test:e2e
 ```
 
-检查包括代码格式、Node 测试和生产构建。浏览器测试覆盖中英文、示例请求、错误、取消、历史、OAuth 与 stdio。项目结构见[贡献指南](CONTRIBUTING.md)。欢迎[反馈问题或建议功能](https://github.com/cute-baobao/mcp-test-lab/issues/new/choose)。
+检查包括代码格式、TypeScript 类型检查、Node 测试和生产构建。浏览器测试覆盖中英文、示例请求、错误、取消、历史、OAuth 与 stdio。项目结构见[贡献指南](CONTRIBUTING.md)。欢迎[反馈问题或建议功能](https://github.com/cute-baobao/mcp-test-lab/issues/new/choose)。
 
 项目采用 [MIT 许可证](LICENSE)。构建后可在 `dist/third-party-licenses.txt` 查看第三方依赖的许可声明。

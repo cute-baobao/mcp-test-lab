@@ -141,7 +141,7 @@ With npx, choose **stdio → lab-stdio → Connect** to try the built-in example
 npx mcp-test-lab --config ./servers.local.json
 ```
 
-The npx command does not auto-load commands from the working directory. Replace `./my-server.mjs` with your local server in this example. When running from source, the default is `servers.local.json` in the repository. Copy [servers.example.json](https://github.com/cute-baobao/mcp-test-lab/blob/main/servers.example.json) there for the included example.
+The npx command does not auto-load commands from the working directory. Replace `./my-server.mjs` with your local server in this example. When running from source, the default is `servers.local.json` in the repository. Run `MCP_LAB_CONFIG=examples/servers.example.json npm start` from the repository root to use [servers.example.json](https://github.com/cute-baobao/mcp-test-lab/blob/main/examples/servers.example.json) with the bundled stdio server.
 
 ```json
 {
@@ -241,7 +241,7 @@ The dashboard listens on IPv4 loopback only. One Node process shares one active 
 
 [CI and npm releases](https://github.com/cute-baobao/mcp-test-lab/blob/main/CONTRIBUTING.md) covers dependency audits, cross-platform installation checks and automatic publication from `main`.
 
-To change the source, use the following setup. With nvm, run `nvm install` in the checkout. macOS users can also double-click [启动 MCP Test Lab.command](https://github.com/cute-baobao/mcp-test-lab/blob/main/启动%20MCP%20Test%20Lab.command).
+The CLI, server, dashboard and tests are written in TypeScript. Run `npm run typecheck` to check types. With nvm, run `nvm install` in the checkout. macOS users can also double-click [start.command](https://github.com/cute-baobao/mcp-test-lab/blob/main/scripts/macos/start.command).
 
 ```sh
 git clone https://github.com/cute-baobao/mcp-test-lab.git
@@ -259,6 +259,6 @@ npx playwright install chromium --only-shell
 npm run test:e2e
 ```
 
-The checks cover formatting, Node tests and the production build. Browser tests exercise both languages, demo requests, errors, cancellation, history, OAuth and stdio. See [contributing](https://github.com/cute-baobao/mcp-test-lab/blob/main/CONTRIBUTING.md) for the project structure and [open an issue](https://github.com/cute-baobao/mcp-test-lab/issues/new/choose) for a reproducible problem or feature request.
+The checks cover formatting, TypeScript type checking, Node tests and the production build. Browser tests exercise both languages, demo requests, errors, cancellation, history, OAuth and stdio. See [contributing](https://github.com/cute-baobao/mcp-test-lab/blob/main/CONTRIBUTING.md) for the project structure and [open an issue](https://github.com/cute-baobao/mcp-test-lab/issues/new/choose) for a reproducible problem or feature request.
 
 Released under the [MIT License](https://github.com/cute-baobao/mcp-test-lab/blob/main/LICENSE). The build includes third-party notices in `dist/third-party-licenses.txt`.

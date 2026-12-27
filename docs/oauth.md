@@ -30,7 +30,7 @@ Strict rotation tests assume single-use refresh tokens. Reuse and concurrency te
 - Saving a grant is optional. An HTTPS OAuth grant can be stored in the OS keychain, under **MCP Test Lab**, with one entry per port. The system keychain must be available and unlocked. A saved daily schedule resumes at startup. Other saved grants require **Restore from keychain**.
 - Disconnect keeps the saved grant unless deletion is selected. The schedule file `~/.mcp-test-lab/.state/<port>.json` (`.state/<port>.json` in a source checkout) contains a hashed owner identifier, schedule and recent check results. Remove that file with Node stopped if you want to erase local check history. Revoke access separately at the provider.
 - The application name and keychain namespace changed in version 2. Old credentials and macOS login items are not migrated or deleted. Disable any previous login item before using the same port. Authorize again in the new app.
-- On macOS, [启动每日巡检.command](../启动每日巡检.command) opens port 47832. Enabling the daily policy is a separate step. [登录自启.command](../登录自启.command) can install or remove a login item for that port after confirmation. The computer must be awake and logged in for a check to run.
+- On macOS, [start-daily.command](../scripts/macos/start-daily.command) opens port 47832. Enabling the daily policy is a separate step. [toggle-login.command](../scripts/macos/toggle-login.command) can install or remove a login item for that port after confirmation. The computer must be awake and logged in for a check to run.
 
 See the [MCP authorization specification](https://modelcontextprotocol.io/specification/latest/basic/authorization) for the protocol. This app supports public clients with PKCE and issuer checks. It does not implement every optional OAuth flow.
 
@@ -62,6 +62,6 @@ See the [MCP authorization specification](https://modelcontextprotocol.io/specif
 - 可选保存 HTTPS OAuth 授权。系统钥匙串条目使用 **MCP Test Lab** 名称，每个端口一条。需要可用且已解锁的系统钥匙串。已保存的每日计划随启动恢复，其他已保存授权需点击**从系统钥匙串恢复**。
 - 默认断开时保留已保存授权，勾选删除才会清除。npx 的计划文件 `~/.mcp-test-lab/.state/<端口>.json`（从源码启动时为 `.state/<端口>.json`） 保存归属指纹、计划和近期巡检结果。如果需要清除本地记录，请在 Node 停止后删除对应文件。远程授权需另行在服务提供方撤销。
 - 版本 2 更换了应用名称和钥匙串命名空间。旧凭证和 macOS 登录项不会自动迁移或删除。如需复用端口，请先停用旧登录项并在新版中重新授权。
-- macOS 可双击[启动每日巡检.command](../启动每日巡检.command) 打开 47832 端口，仍需单独开启每日巡检策略。[登录自启.command](../登录自启.command) 经确认后可安装或移除此端口的登录项。巡检执行时电脑必须已登录并保持唤醒。
+- macOS 可双击[start-daily.command](../scripts/macos/start-daily.command) 打开 47832 端口，仍需单独开启每日巡检策略。[toggle-login.command](../scripts/macos/toggle-login.command) 经确认后可安装或移除此端口的登录项。巡检执行时电脑必须已登录并保持唤醒。
 
 授权协议可参考 [MCP 官方文档](https://modelcontextprotocol.io/specification/latest/basic/authorization)。当前实现面向使用 PKCE 的公共客户端，核对签发方，不覆盖所有可选 OAuth 流程。

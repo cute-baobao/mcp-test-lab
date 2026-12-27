@@ -36,20 +36,25 @@ npm run test:e2e
 
 `npm run test:package` 生成压缩包，在独立临时目录安装并验证命令行和预构建界面。该命令不会发布软件包。
 
-`npm run check` runs formatting checks, Node tests and a production build. Browser tests use that build and start a separate local server. Set `MCP_TEST_PORT` if port 48739 is in use.
+`npm run check` checks formatting and TypeScript types, runs Node tests and builds the application. Browser tests use that build and start a separate local server. Set `MCP_TEST_PORT` if port 48739 is in use.
 
-`npm run check` 会检查格式、运行 Node 测试并构建前端。浏览器测试使用该构建并启动独立的本地服务。若 48739 端口被占用，可设置 `MCP_TEST_PORT`。
+`npm run check` 会检查格式和 TypeScript 类型、运行 Node 测试并构建应用。浏览器测试使用该构建并启动独立的本地服务。若 48739 端口被占用，可设置 `MCP_TEST_PORT`。
 
 ## Project layout · 项目结构
 
-| Path                                                              | Responsibility / 职责                                                                      |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `main.jsx`, `ui/`, `style.css`                                    | Browser workspace, editor, schema validation and history / 工作台、编辑、校验及历史        |
-| `server.mjs`, `common.mjs`, `profiles.mjs`                        | Loopback API, connection boundaries and stdio allowlist / 本机 API、连接约束与本地命令配置 |
-| `mcp.mjs`                                                         | MCP negotiation, transport, discovery and requests / MCP 协商、传输、目录与请求            |
-| `oauth.mjs`, `lab.mjs`, `daily.mjs`                               | PKCE, token lifecycle and scheduled probes / 授权、令牌管理与定时探测                      |
-| `cli.mjs`, `cli-schema.mjs`, `cases.mjs`, `examples/`, `demo.mjs` | CLI, fixtures and local demo / 命令行、示例和本地服务                                      |
-| `test/`, `e2e/`                                                   | Node and browser scenarios / Node 与浏览器测试                                             |
+Write Node and browser code in TypeScript. Use `.ts` for modules and `.tsx` for JSX. Run `npm run typecheck` for strict TypeScript checks across source, tests and scripts. The Node build emits ESM to `lib/`, so relative imports in TypeScript use the emitted `.js` extension. Vite builds the dashboard into `dist/`. Run `npm run build` before invoking `node lib/bin/mcp-test-lab.js` directly.
+
+Node 和浏览器代码均使用 TypeScript。模块用 `.ts`，含 JSX 的组件用 `.tsx`。运行 `npm run typecheck` 对源码、测试和脚本执行严格类型检查。Node 代码编译到 `lib/`，相对导入使用编译后的 `.js` 后缀。Vite 将调试台构建到 `dist/`。直接执行 `node lib/bin/mcp-test-lab.js` 前，先运行 `npm run build`。
+
+| Path                                                                          | Responsibility / 职责                                                                      |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `src/ui/`                                                                     | Browser workspace, editor, schema validation and history / 工作台、编辑、校验及历史        |
+| `src/server.ts`, `src/common.ts`, `src/profiles.ts`                           | Loopback API, connection boundaries and stdio allowlist / 本机 API、连接约束与本地命令配置 |
+| `src/mcp.ts`                                                                  | MCP negotiation, transport, discovery and requests / MCP 协商、传输、目录与请求            |
+| `src/oauth.ts`, `src/lab.ts`, `src/daily.ts`                                  | PKCE, token lifecycle and scheduled probes / 授权、令牌管理与定时探测                      |
+| `src/cli.ts`, `src/cli-schema.ts`, `src/cases.ts`, `examples/`, `src/demo.ts` | CLI, fixtures and local demo / 命令行、示例和本地服务                                      |
+| `scripts/macos/`                                                              | macOS launchers and login setup / macOS 启动和登录设置                                     |
+| `test/`, `e2e/`                                                               | Node and browser scenarios / Node 与浏览器测试                                             |
 
 ## CI and npm releases · 自动检查与发布
 
