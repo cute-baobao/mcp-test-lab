@@ -31,6 +31,9 @@
       ad_user_data: "denied",
       ad_personalization: "denied",
     });
+    gtag("set", "cookie_prefix", "mcplab");
+    gtag("set", "cookie_path", path);
+    gtag("set", "cookie_domain", "none");
     gtag("js", new Date());
     let referrer = "";
     try {
