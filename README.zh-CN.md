@@ -1,5 +1,6 @@
 # MCP Test Lab
 
+[![npm](https://img.shields.io/npm/v/mcp-test-lab)](https://www.npmjs.com/package/mcp-test-lab)
 [![CI](https://github.com/cute-baobao/mcp-test-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/cute-baobao/mcp-test-lab/actions/workflows/ci.yml)
 [![MIT 许可证](https://img.shields.io/badge/license-MIT-007661)](LICENSE)
 [![Node.js 22.12+](https://img.shields.io/badge/Node.js-22.12%2B-326c40)](https://nodejs.org/)
@@ -8,26 +9,15 @@
 
 一个本地运行的开源 **MCP 测试工具与调试客户端**。连接 Model Context Protocol 服务，浏览工具，填写参数，发送请求，检查 JSON-RPC 原文。调试完成后，可以导出用例，在命令行和 CI 中重复验证。体验本地示例无需模型、API 账号或浏览器扩展。
 
-![在 MCP Test Lab 中文界面中调用 calculate 工具，查看类型化参数和结果 42](docs/workspace-zh.png)
-
 ## 快速开始
 
-需要 [Node.js](https://nodejs.org/) **22.12 或更新版本**、npm 和 Git。可以直接从 GitHub 启动，无需手动克隆仓库。首次启动时 npm 会在临时目录下载源码、安装构建依赖并生成界面。
+需要 [Node.js](https://nodejs.org/) **22.12 或更新版本**和 npm。在任意目录运行下方命令，无需克隆仓库或全局安装。
 
 ```sh
-npx github:cute-baobao/mcp-test-lab
+npx mcp-test-lab
 ```
 
-端口已被占用时加 `--port 47833`。可用 `--no-open` 关闭自动打开浏览器。通过 npx 启动时，stdio 示例 `lab-stdio` 已内置，自己的配置可用 `--config ./servers.local.json` 指定。每日巡检状态保存在 `~/.mcp-test-lab/.state/`。
-
-也可以手动从源码运行。
-
-```sh
-git clone https://github.com/cute-baobao/mcp-test-lab.git
-cd mcp-test-lab
-npm ci
-npm start
-```
+首次运行时，npx 可能会提示安装软件包，核对包名后确认。桌面环境下会自动打开浏览器。如果没有弹出窗口，请打开终端中显示的网址。
 
 打开 [127.0.0.1:47831](http://127.0.0.1:47831)，点击 **打开示例 → calculate → 运行工具**。调试台会向内置服务发送真实的 MCP 请求，示例数据在本机生成。默认参数会得到 **24 + 18 = 42**。
 
@@ -35,7 +25,15 @@ npm start
 - 将 `operation` 改为 `divide`、`b` 改为 `0`，可以看到工具错误。选择 `fail` 并将 `kind` 改为 `rpc`，可以看到 JSON-RPC 错误。运行 `wait`，可在**事件**中查看进度，或中途取消。
 - 在编辑器按 **Ctrl/⌘ + Enter** 发送请求。右上角可切换中英文或明暗主题。在终端按 **Ctrl+C** 停止服务。
 
-macOS 也可双击 [启动 MCP Test Lab.command](启动%20MCP%20Test%20Lab.command)。如需换端口，macOS 或 Linux 可运行 `PORT=47832 npm start`，PowerShell 可先执行 `$env:PORT=47832` 再执行 `npm start`。
+用 `--port` 指定端口，用 `--no-open` 关闭自动打开浏览器。使用 `@latest` 获取最新版，或使用 `@2.0.0` 固定版本。
+
+```sh
+npx mcp-test-lab --port 47833 --no-open
+npx mcp-test-lab --help
+npx mcp-test-lab@latest
+```
+
+![在 MCP Test Lab 中文界面中调用 calculate 工具，查看类型化参数和结果 42](docs/workspace-zh.png)
 
 ## 能测试什么
 
@@ -61,14 +59,20 @@ macOS 也可双击 [启动 MCP Test Lab.command](启动%20MCP%20Test%20Lab.comma
 
 ### 本地 stdio
 
-检查 [servers.example.json](servers.example.json)，复制为 `servers.local.json`，重启调试台。选择 **stdio → lab-stdio → 连接服务** 即可测试仓库附带的 Node 示例。
+通过 npx 启动时，选择 **stdio → lab-stdio → 连接服务** 即可体验内置示例。要测试自己的服务，把经过检查的命令写入 `~/.mcp-test-lab/servers.local.json`，也可以显式指定配置文件。
+
+```sh
+npx mcp-test-lab --config ./servers.local.json
+```
+
+npx 不会自动加载当前目录的命令。下方是自定义配置示例，将 `./my-server.mjs` 换成自己的服务路径。从源码运行时，默认读取仓库目录的 `servers.local.json`，可先复制 [servers.example.json](servers.example.json) 体验内置服务。
 
 ```json
 {
   "mcpServers": {
-    "lab-stdio": {
+    "my-server": {
       "command": "node",
-      "args": ["examples/stdio.mjs"]
+      "args": ["./my-server.mjs"]
     }
   }
 }
@@ -102,10 +106,10 @@ macOS 也可双击 [启动 MCP Test Lab.command](启动%20MCP%20Test%20Lab.comma
 
 ## 回归测试
 
-执行 `npm ci` 后即可运行[内置的 6 个用例](examples/smoke.json)，不需要打开浏览器或启动工作台。
+一条命令运行[内置的 6 个用例](examples/smoke.json)，无需浏览器或已启动的工作台。
 
 ```sh
-npm run cases -- examples/smoke.json --demo
+npx mcp-test-lab cases --demo
 ```
 
 进入**历史**，展开一条记录可载入请求，不会自动发送。点击**导出用例**可按发送顺序下载 JSON 数组。导出不包含连接配置和响应正文，但会保留请求参数，重放前请检查敏感数据和操作影响。可以断言返回类型，也可用 [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901) 路径核对响应中的具体值。
@@ -128,9 +132,9 @@ npm run cases -- examples/smoke.json --demo
 ```
 
 ```sh
-npm run cases -- mcp-cases.json --url http://127.0.0.1:3000/mcp
-npm run cases -- mcp-cases.json --url http://127.0.0.1:3000/sse --sse
-npm run cases -- examples/smoke.json --stdio lab-stdio
+npx mcp-test-lab cases mcp-cases.json --url http://127.0.0.1:3000/mcp
+npx mcp-test-lab cases mcp-cases.json --url http://127.0.0.1:3000/sse --sse
+npx mcp-test-lab cases mcp-cases.json --stdio lab-stdio
 ```
 
 - 远程令牌通过 `MCP_LAB_BEARER` 设置，自定义请求头通过 `MCP_LAB_HEADERS` 传 JSON 对象。在 CI 中请使用密钥管理。可选的 `--protocol` 支持 `auto`、`legacy` 或 `modern`。
@@ -143,7 +147,7 @@ npm run cases -- examples/smoke.json --stdio lab-stdio
 面板仅监听 IPv4 回环地址。一个 Node 进程在多个标签页间共享一个活动连接。需要独立连接时请使用不同的端口。**请勿将面板公开部署或通过隧道对外开放。** 同机程序可能访问本地接口。请阅读[安全说明](SECURITY.md)。
 
 - 请求历史只保留在当前标签页，最多 50 条，另有大小限制，刷新页面即清空。最近的服务通知和 OAuth 日志保存在 Node 内存中。断开或重连会重置工作台。
-- 直接连接的凭证只保存在内存。仅手动选择保存的 HTTPS OAuth 授权会进入系统钥匙串。每日计划和最近 30 次检查结果可保存在 `.state/`。浏览器仅持久化语言与主题偏好。
+- 直接连接的凭证只保存在内存。仅手动选择保存的 HTTPS OAuth 授权会进入系统钥匙串。每日计划和最近 30 次检查结果存放在 `~/.mcp-test-lab/.state/`，从源码启动时存放在仓库的 `.state/`。浏览器仅持久化语言与主题偏好。
 - 本地 API 请求上限为 1 MiB，非流式 HTTP 响应上限为 10 MiB。目录遇到重复游标或单类达到 100 页时会停止，可用 JSON-RPC 单独检查每一页。
 - 项目用于手动调试与回归测试，不运行模型，不自动处理采样或用户信息收集请求，也不承诺覆盖所有可选扩展。取消无法撤销已经完成的操作。
 
@@ -155,12 +159,22 @@ npm run cases -- examples/smoke.json --stdio lab-stdio
 | HTTP 404 / 405 或发现超时 | 核实完整路径、传输方式与协议版本。旧服务可尝试旧版初始化。                            |
 | 缺少工具                  | 检查声明能力、目录告警、分页和授权范围。手动发送 `tools/list` 查看原始结果。          |
 | 找不到 stdio 配置         | 核实文件路径，重启调试台，检查命令是否在 PATH 内。子进程的 stdout 只能输出 MCP 消息。 |
-| 端口被占用                | 修改 `PORT`，重新登记 OAuth 回调。钥匙串按端口区分授权。                              |
+| 端口被占用                | 使用 `--port 47833` 并重新登记 OAuth 回调。钥匙串按端口区分授权。                     |
 
 ## 开发与贡献
 
+需要修改源码时，可按以下步骤启动。使用 nvm 时可在仓库目录执行 `nvm install`。macOS 也可双击 [启动 MCP Test Lab.command](启动%20MCP%20Test%20Lab.command)。
+
+```sh
+git clone https://github.com/cute-baobao/mcp-test-lab.git
+cd mcp-test-lab
+npm ci
+npm start
+```
+
 ```sh
 npm run check
+npm run test:package
 npx playwright install chromium --only-shell
 npm run test:e2e
 ```

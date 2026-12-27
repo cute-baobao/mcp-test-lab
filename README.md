@@ -1,33 +1,23 @@
 # MCP Test Lab
 
+[![npm](https://img.shields.io/npm/v/mcp-test-lab)](https://www.npmjs.com/package/mcp-test-lab)
 [![CI](https://github.com/cute-baobao/mcp-test-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/cute-baobao/mcp-test-lab/actions/workflows/ci.yml)
-[![License MIT](https://img.shields.io/badge/license-MIT-007661)](LICENSE)
+[![License MIT](https://img.shields.io/badge/license-MIT-007661)](https://github.com/cute-baobao/mcp-test-lab/blob/main/LICENSE)
 [![Node.js 22.12+](https://img.shields.io/badge/Node.js-22.12%2B-326c40)](https://nodejs.org/)
 
-**English** · [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Regression tests](#regression-tests) · [Contributing](CONTRIBUTING.md)
+**English** · [简体中文](https://github.com/cute-baobao/mcp-test-lab/blob/main/README.zh-CN.md) · [Quick start](#quick-start) · [Regression tests](#regression-tests) · [Contributing](https://github.com/cute-baobao/mcp-test-lab/blob/main/CONTRIBUTING.md)
 
 A local, open-source **MCP inspector and test client** for the Model Context Protocol. Connect to an MCP server, explore its tools, run a request and inspect the JSON-RPC exchange. Export repeatable cases for the command line or CI. No model, API account or browser extension is required for the demo.
 
-![MCP Test Lab showing a local tools/call request with typed arguments and a structured result of 42](docs/workspace.png)
-
 ## Quick start
 
-Use [Node.js](https://nodejs.org/) **22.12+**, npm and Git. To launch from GitHub without a manual checkout, run the following. On first use npm fetches the source and runs the build in a temporary directory.
+With [Node.js](https://nodejs.org/) **22.12+** and npm, run the following from any directory. No clone, global installation or build step is required.
 
 ```sh
-npx github:cute-baobao/mcp-test-lab
+npx mcp-test-lab
 ```
 
-Add `--port 47833` if the default port is busy or `--no-open` to skip launching a browser. With npx the `lab-stdio` example is built in. Use `--config ./servers.local.json` for your own profiles. Daily check state lives under `~/.mcp-test-lab/.state/`.
-
-Alternatively, run from a local checkout.
-
-```sh
-git clone https://github.com/cute-baobao/mcp-test-lab.git
-cd mcp-test-lab
-npm ci
-npm start
-```
+On first use, npx may ask to install the package. Verify its name and confirm. A desktop browser opens automatically when available. Otherwise open the URL printed in the terminal.
 
 Open [127.0.0.1:47831](http://127.0.0.1:47831). Use **Open demo → calculate → Run tool**. The built-in server receives a real MCP request with synthetic data. With the default inputs, **24 + 18 returns 42**.
 
@@ -35,7 +25,15 @@ Open [127.0.0.1:47831](http://127.0.0.1:47831). Use **Open demo → calculate �
 - Set `operation` to `divide` and `b` to `0` for a tool error. Choose `fail` with `kind = rpc` for a JSON-RPC error. Try `wait` to inspect progress in **Events** or cancel an in-flight request.
 - Press **Ctrl/⌘ + Enter** in the editor to send. Switch languages or light/dark mode in the header. Press **Ctrl+C** in the terminal to stop the server.
 
-On macOS you can also open [启动 MCP Test Lab.command](启动%20MCP%20Test%20Lab.command). To change the port, use `PORT=47832 npm start` on macOS/Linux or `$env:PORT=47832` before `npm start` in PowerShell.
+Use `--port` to change the port and `--no-open` to skip opening a browser. Use `@latest` to request the latest version or `@2.0.0` to pin it.
+
+```sh
+npx mcp-test-lab --port 47833 --no-open
+npx mcp-test-lab --help
+npx mcp-test-lab@latest
+```
+
+![MCP Test Lab showing a local tools/call request with typed arguments and a structured result of 42](https://raw.githubusercontent.com/cute-baobao/mcp-test-lab/main/docs/workspace.png)
 
 ## What you can test
 
@@ -61,14 +59,20 @@ The [official TypeScript SDK](https://github.com/modelcontextprotocol/typescript
 
 ### Local stdio
 
-Review [servers.example.json](servers.example.json), copy it to `servers.local.json`, then restart the lab. Select **stdio → lab-stdio → Connect** to test the included Node example.
+With npx, choose **stdio → lab-stdio → Connect** to try the built-in example. To use your own server, put reviewed profiles in `~/.mcp-test-lab/servers.local.json` or pass an explicit config file.
+
+```sh
+npx mcp-test-lab --config ./servers.local.json
+```
+
+The npx command does not auto-load commands from the working directory. Replace `./my-server.mjs` with your local server in this example. When running from source, the default is `servers.local.json` in the repository. Copy [servers.example.json](https://github.com/cute-baobao/mcp-test-lab/blob/main/servers.example.json) there for the included example.
 
 ```json
 {
   "mcpServers": {
-    "lab-stdio": {
+    "my-server": {
       "command": "node",
-      "args": ["examples/stdio.mjs"]
+      "args": ["./my-server.mjs"]
     }
   }
 }
@@ -82,7 +86,7 @@ A profile accepts `command`, an `args` array, optional string-valued `env` and a
 
 Leave the public client ID blank for dynamic registration. Otherwise register the exact displayed callback (default `http://127.0.0.1:47831/callback`) with client authentication method `none`. The authorization window lasts ten minutes. No client secret is required. Access-only grants can still call tools.
 
-Use **OAuth** to verify access or refresh. Manual mode is the default. Optional policies refresh before expiry, refresh after a 401 from a scheduled read-only probe, or check daily in local time. Probes inspect MCP metadata. They never replay your tool calls. Rotation tests expect a rotating provider and can invalidate the entire grant. Use a disposable account. See [OAuth details](docs/oauth.md).
+Use **OAuth** to verify access or refresh. Manual mode is the default. Optional policies refresh before expiry, refresh after a 401 from a scheduled read-only probe, or check daily in local time. Probes inspect MCP metadata. They never replay your tool calls. Rotation tests expect a rotating provider and can invalidate the entire grant. Use a disposable account. See [OAuth details](https://github.com/cute-baobao/mcp-test-lab/blob/main/docs/oauth.md).
 
 ## Send a custom request
 
@@ -102,10 +106,10 @@ Select **Notification** for a `notifications/…` method. No JSON-RPC reply is e
 
 ## Regression tests
 
-Run the [six included cases](examples/smoke.json) directly after `npm ci`. No browser or running dashboard is needed.
+Run the [six included cases](https://github.com/cute-baobao/mcp-test-lab/blob/main/examples/smoke.json) in one command. No browser or running dashboard is needed.
 
 ```sh
-npm run cases -- examples/smoke.json --demo
+npx mcp-test-lab cases --demo
 ```
 
 In **History**, expand a request to load it without sending, or choose **Export cases** to download a chronological JSON array. Inspect the arguments for sensitive data and side effects before replay. The export omits connection settings and response bodies. A case can assert an outcome and exact values at [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901) paths in the response.
@@ -128,9 +132,9 @@ In **History**, expand a request to load it without sending, or choose **Export 
 ```
 
 ```sh
-npm run cases -- mcp-cases.json --url http://127.0.0.1:3000/mcp
-npm run cases -- mcp-cases.json --url http://127.0.0.1:3000/sse --sse
-npm run cases -- examples/smoke.json --stdio lab-stdio
+npx mcp-test-lab cases mcp-cases.json --url http://127.0.0.1:3000/mcp
+npx mcp-test-lab cases mcp-cases.json --url http://127.0.0.1:3000/sse --sse
+npx mcp-test-lab cases mcp-cases.json --stdio lab-stdio
 ```
 
 - Supply a remote token through `MCP_LAB_BEARER` or a JSON header object through `MCP_LAB_HEADERS`. Use CI secrets. `--protocol` accepts `auto`, `legacy` or `modern`.
@@ -140,10 +144,10 @@ npm run cases -- examples/smoke.json --stdio lab-stdio
 
 ## Local data and limits
 
-The dashboard listens on IPv4 loopback only. One Node process shares one active connection across tabs. Use separate ports for independent sessions. **Do not publish or tunnel the dashboard.** Local processes can access the API. See [Security](SECURITY.md).
+The dashboard listens on IPv4 loopback only. One Node process shares one active connection across tabs. Use separate ports for independent sessions. **Do not publish or tunnel the dashboard.** Local processes can access the API. See [Security](https://github.com/cute-baobao/mcp-test-lab/blob/main/SECURITY.md).
 
 - Request history stays in the current tab (up to 50 entries with an approximate size budget). Reloading clears it. Recent notifications and OAuth events are held in Node memory. Disconnecting or reconnecting resets the workspace.
-- Direct credentials stay in memory. Only saved HTTPS OAuth grants use the system keychain. Daily schedules and up to 30 check results can be stored under `.state/`. Language and theme are browser preferences.
+- Direct credentials stay in memory. Only saved HTTPS OAuth grants use the system keychain. Daily schedules and up to 30 check results use `~/.mcp-test-lab/.state/` with npx or `.state/` in the source checkout. Language and theme are browser preferences.
 - Requests to the local API are limited to 1 MiB. Non-streaming HTTP responses are limited to 10 MiB. Discovery stops on repeated cursors or after 100 pages per category. Use JSON-RPC to inspect individual pages.
 - This is a manual client and case runner. It does not run a model, automatically fulfill sampling or elicitation, or claim conformance with every optional extension. Cancelling a request cannot undo completed work.
 
@@ -155,16 +159,26 @@ The dashboard listens on IPv4 loopback only. One Node process shares one active 
 | HTTP 404 / 405 or discovery timeout | Verify the complete path, transport and protocol mode. Try Legacy for older servers.                                     |
 | Missing tools                       | Inspect capabilities, catalog warnings, pagination and permissions. Send `tools/list` manually to see the raw result.    |
 | stdio profile missing               | Check the file location, restart the lab and verify that the executable is on PATH. stdout must carry MCP messages only. |
-| Port in use                         | Set another `PORT` and register its new OAuth callback. Keychain entries are scoped to the port.                         |
+| Port in use                         | Use `--port 47833` and register its new OAuth callback. Keychain entries are scoped to the port.                         |
 
 ## Development
 
+To change the source, use the following setup. With nvm, run `nvm install` in the checkout. macOS users can also double-click [启动 MCP Test Lab.command](https://github.com/cute-baobao/mcp-test-lab/blob/main/启动%20MCP%20Test%20Lab.command).
+
+```sh
+git clone https://github.com/cute-baobao/mcp-test-lab.git
+cd mcp-test-lab
+npm ci
+npm start
+```
+
 ```sh
 npm run check
+npm run test:package
 npx playwright install chromium --only-shell
 npm run test:e2e
 ```
 
-The checks cover formatting, Node tests and the production build. Browser tests exercise both languages, demo requests, errors, cancellation, history, OAuth and stdio. See [contributing](CONTRIBUTING.md) for the project structure and [open an issue](https://github.com/cute-baobao/mcp-test-lab/issues/new/choose) for a reproducible problem or feature request.
+The checks cover formatting, Node tests and the production build. Browser tests exercise both languages, demo requests, errors, cancellation, history, OAuth and stdio. See [contributing](https://github.com/cute-baobao/mcp-test-lab/blob/main/CONTRIBUTING.md) for the project structure and [open an issue](https://github.com/cute-baobao/mcp-test-lab/issues/new/choose) for a reproducible problem or feature request.
 
-Released under the [MIT License](LICENSE). The build includes third-party notices in `dist/third-party-licenses.txt`.
+Released under the [MIT License](https://github.com/cute-baobao/mcp-test-lab/blob/main/LICENSE). The build includes third-party notices in `dist/third-party-licenses.txt`.
