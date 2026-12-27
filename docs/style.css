@@ -156,7 +156,11 @@ em {
   line-height: 1.54;
   letter-spacing: -0.015em;
 }
+.hero h1 {
+  font-size: clamp(46px, 5.35vw, 74px);
+}
 .actions {
+  flex-wrap: wrap;
   gap: 14px;
   margin: 30px 0 12px;
 }
@@ -179,10 +183,19 @@ pre {
   overflow: auto;
 }
 .command pre {
-  padding: 0 10px 0 18px;
-  line-height: 52px;
+  padding: 14px 8px 14px 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+  line-height: 1.5;
   font-size: 16px;
   flex: 1;
+}
+.command pre span {
+  white-space: nowrap;
+}
+.terminal .command pre {
+  font-size: clamp(13px, 1.2vw, 15px);
 }
 .command pre:before {
   content: "$";
@@ -230,6 +243,54 @@ small {
 small a {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+.hero > div {
+  min-width: 0;
+}
+.hero .command pre {
+  font-size: 14px;
+}
+.terminal {
+  color: white;
+  background: var(--ink);
+  padding: clamp(22px, 4vw, 54px);
+  border-radius: 18px;
+}
+.terminal .eyebrow,
+.terminal .command pre:before,
+.terminal button,
+.result strong {
+  color: #81efd0;
+}
+.terminal .command {
+  background: #08201d;
+  border-color: #406159;
+}
+.terminal button:hover {
+  background: #194c41;
+}
+.result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  color: #c3dbd3;
+  font: 14px var(--mono);
+  margin-top: 22px;
+}
+.result code {
+  color: white;
+  overflow-wrap: anywhere;
+}
+.result strong {
+  font-size: 24px;
+}
+.result span:last-child {
+  margin-left: auto;
+}
+.demo.dashboard {
+  border: 0;
+  padding: 70px 0 34px;
 }
 .preview {
   border: 1px solid #bdcfc7;
@@ -503,8 +564,8 @@ article + #guides {
   .command {
     text-align: left;
   }
-  .command pre {
-    line-height: 48px;
+  .hero h1 {
+    font-size: clamp(32px, 9.6vw, 55px);
   }
   .cta {
     min-height: 50px;

@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://cute-baobao.github.io/mcp-test-lab/</loc></url>
+  <url><loc>https://cute-baobao.github.io/mcp-test-lab/cli/</loc></url>
   <url><loc>https://cute-baobao.github.io/mcp-test-lab/quick-start/</loc></url>
   <url><loc>https://cute-baobao.github.io/mcp-test-lab/transports/</loc></url>
   <url><loc>https://cute-baobao.github.io/mcp-test-lab/regression-testing/</loc></url>
   <url><loc>https://cute-baobao.github.io/mcp-test-lab/oauth/</loc></url>
   <url><loc>https://cute-baobao.github.io/mcp-test-lab/zh/</loc></url>
+  <url><loc>https://cute-baobao.github.io/mcp-test-lab/zh/cli/</loc></url>
   <url><loc>https://cute-baobao.github.io/mcp-test-lab/zh/quick-start/</loc></url>
   <url><loc>https://cute-baobao.github.io/mcp-test-lab/zh/transports/</loc></url>
   <url><loc>https://cute-baobao.github.io/mcp-test-lab/zh/regression-testing/</loc></url>

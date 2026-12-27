@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import guides from "./guides.mjs";
+import guides, { calculate } from "./guides.mjs";
 const base = "https://cute-baobao.github.io/mcp-test-lab/",
   repo = "https://github.com/cute-baobao/mcp-test-lab",
   npm = "https://www.npmjs.com/package/mcp-test-lab";
@@ -20,9 +20,9 @@ for (const zh of [false, true]) {
     docs = repo + t("#readme", "/blob/main/README.zh-CN.md"),
     shot = t("workspace.png", "workspace-zh.png");
   const command = (text) =>
-    `<div class="command"><pre><code>${text}</code></pre><button type="button" aria-label="${t("Copy command", "复制命令")}" title="${t("Copy", "复制")}">${copy}</button></div>`;
+    `<div class="command"><pre><code>${text.replace(/--[\w-]+/g, "<span>$&</span>")}</code></pre><button type="button" aria-label="${t("Copy command", "复制命令")}" title="${t("Copy", "复制")}">${copy}</button></div>`;
   const list = guides(t, command);
-  const start = t("Quick start", "快速开始"),
+  const start = t("CLI guide", "命令行指南"),
     guide = t("Guides", "教程"),
     doc = t("Docs", "文档");
   const directory = (skip) =>
@@ -34,22 +34,27 @@ for (const zh of [false, true]) {
       )
       .join("")}</div></section>`;
   const title = t(
-    "MCP Test Lab – Local MCP Inspector and Server Testing Tool",
-    "MCP Test Lab – 本地 MCP 测试工具与服务调试客户端",
+    "MCP Test Lab – MCP CLI, Server Inspector and Regression Tests",
+    "MCP Test Lab – MCP 命令行测试工具、图形调试台与回归测试",
   );
   const desc = t(
-    "Test MCP servers locally over stdio, Streamable HTTP or SSE. Inspect JSON-RPC, debug OAuth and replay tool calls as CLI regression tests. Free and open source.",
-    "用 MCP Test Lab 在本地测试 MCP Server，支持 stdio、Streamable HTTP 和 SSE。查看 JSON-RPC 请求与响应，调试 OAuth，导出测试用例并在 CI 中回归验证。免费开源，使用 npx 即可启动。",
+    "Test MCP servers from the CLI or a local browser. Inspect schemas, call tools and run JSON regression tests for coding agents and CI over stdio, HTTP and SSE.",
+    "用 npx 启动开源 MCP 测试工具，在命令行检查工具 Schema、调用工具并运行 JSON 回归测试。支持 AI 编程助手和 CI，可通过 stdio、Streamable HTTP 或 SSE 连接，也可以在本地图形调试台排查 OAuth 和 JSON-RPC 问题。",
   );
-  const main = `<section class="hero"><div><span class="eyebrow"><i></i>${t("Open source · MIT", "开源项目 · MIT")}</span>
- <h1>${t("Test your MCP<br>server <em>locally.</em>", "在本地测试<br>你的 <em>MCP 服务</em>")}</h1>
- <p>${t("Inspect requests, debug tool calls, and turn them into repeatable tests for CI. Try the built-in demo without a model or API key.", "查看请求原文，调试工具调用，把操作记录变成能在 CI 中重复运行的测试用例。内置示例无需模型或 API 密钥。")}</p>
- <div class="actions">${command("npx mcp-test-lab")}<a class="cta" href="${home}quick-start/">${start} ${arrow}</a></div>
- <small>${t("Requires", "需要")} <a href="https://nodejs.org/">Node.js 22.12+</a> ${t("and npm", "和 npm")}</small></div>
+  const main = `<section class="hero"><div><span class="eyebrow"><i></i>v2.1.0 · ${t("Open source · MIT", "开源项目 · MIT")}</span>
+ <h1>${t("Test MCP servers<br>from the <em>CLI.</em>", "在命令行里<br>测试 <em>MCP 服务</em>")}</h1>
+ <p>${t("Discover tools, validate arguments and run regression tests. Get JSON your coding agent or CI can read. Try the local demo without an API key.", "查看工具列表，校验参数，运行回归测试。AI 编程助手和 CI 可直接读取 JSON 结果。试用本地示例无需 API 密钥。")}</p>
+ <div class="actions">${command("npx mcp-test-lab inspect --demo --json")}<a class="cta" href="${home}cli/">${start} ${arrow}</a></div>
+ <small>${t("Requires", "需要")} <a href="https://nodejs.org/">Node.js 22.12+</a> ${t("and npm", "和 npm")} · <a href="#workspace">${t("Use the browser inspector", "使用图形调试台")}</a></small></div>
  <img width="560" height="456" alt="" src="${base}flask.svg"></section>
- <section class="preview" id="workspace"><div class="bar"><span class="lights" aria-hidden="true"></span><span>127.0.0.1:47831</span><a href="${base + shot}" aria-label="${t("Open full screenshot", "查看完整截图")}">${icon("M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14")}</a></div>
+ <section class="terminal"><span class="eyebrow">${t("Demo · Tool call", "本地示例 · 工具调用")}</span>
+ <h2>${t("What does 24 + 18 return?", "24 加 18 会返回什么？")}</h2>
+ ${command(calculate)}
+ <div class="result"><span>${t("Sample output", "输出示例")}</span><code>result.structuredContent.value</code><strong>42</strong><span>✓ ${t("Exit 0", "退出码 0")}</span></div></section>
+ <section id="workspace" class="demo dashboard"><div><span class="eyebrow">${t("Browser inspector", "图形调试台")}</span><h2>${t("See the full request.", "在浏览器里查看请求原文")}</h2><p>${t("Run the same calculation in the local dashboard. Inspect the JSON-RPC response and export a test case for CI.", "不加参数即可启动本地调试台。运行同一笔计算，查看 JSON-RPC 响应，导出用例交给 CI。")}</p></div><div>${command("npx mcp-test-lab")}<a href="${home}quick-start/">${t("Browser walkthrough", "图形调试教程")} ${arrow}</a></div></section>
+ <section class="preview"><div class="bar"><span class="lights" aria-hidden="true"></span><span>127.0.0.1:47831</span><a href="${base + shot}" aria-label="${t("Open full screenshot", "查看完整截图")}">${icon("M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14")}</a></div>
  <a href="${base + shot}"><img width="1440" height="900" src="${base + shot}" alt="${t("MCP Test Lab workspace showing a tools/call request to calculate and a structured result of 42", "MCP Test Lab 调试界面，调用 calculate 工具得到结构化结果 42")}"></a></section>
- <section class="demo"><div><span class="eyebrow">${t("CLI · regression tests", "命令行 · 回归测试")}</span><h2>${t("Run six tests in one command.", "一条命令，跑完六项测试。")}</h2><p>${t("Check tool discovery, a calculation, two error paths, a resource and a prompt against the local demo server.", "用内置服务验证工具列表、计算结果、两种错误、资源读取和提示词获取。")}</p></div><div>${command("npx mcp-test-lab cases --demo")}<a href="${repo}/blob/main/examples/smoke.json">${t("See the test cases", "查看示例用例")} ${external}</a></div></section>${directory()}`;
+ <section class="demo"><div><span class="eyebrow">${t("CLI · regression tests", "命令行 · 回归测试")}</span><h2>${t("Run six tests in one command.", "一条命令，跑完六项测试。")}</h2><p>${t("Check tool discovery, a calculation, two error paths, a resource and a prompt against the local demo server.", "用内置服务验证工具列表、计算结果、两种错误、资源读取和提示词获取。")}</p></div><div>${command("npx mcp-test-lab cases --demo --json")}<a href="${repo}/blob/main/examples/smoke.json">${t("See the test cases", "查看示例用例")} ${external}</a></div></section>${directory()}`;
   for (const g of [null, ...list]) {
     const suffix = g ? g.slug + "/" : "",
       url = home + suffix,
@@ -76,6 +81,7 @@ for (const zh of [false, true]) {
           }
         : {
             applicationCategory: "DeveloperApplication",
+            softwareVersion: "2.1.0",
             operatingSystem: "Windows, macOS, Linux",
             downloadUrl: npm,
             license: repo + "/blob/main/LICENSE",

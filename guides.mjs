@@ -1,3 +1,5 @@
+export const calculate = `npx mcp-test-lab call calculate --demo --args '{"a":24,"operation":"add","b":18}' --timeout 5000 --json`;
+
 export default function guides(t, command) {
   const ui = command("npx mcp-test-lab"),
     demo = command("npx mcp-test-lab cases --demo"),
@@ -32,13 +34,57 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: npx --yes mcp-test-lab@2.0.1 cases mcp-cases.json --stdio lab-stdio</code></pre>`;
+      - run: npx --yes mcp-test-lab@2.1.0 cases mcp-cases.json --stdio lab-stdio --json</code></pre>`;
   return [
+    {
+      slug: "cli",
+      title: t("Test MCP tools from the command line", "用命令行测试 MCP 工具"),
+      desc: t(
+        "Discover schemas, call a tool and check JSON results in a script or coding agent. The demo runs locally without a browser or API key.",
+        "从发现 Schema 到调用工具，在脚本或 AI 编程助手里检查 JSON 结果。本地示例无需浏览器和 API 密钥。",
+      ),
+      body:
+        t(
+          "<h2>Discover tools first</h2><p>Use Node.js 22.12+ and npm. If you have an older install, use <code>npx mcp-test-lab@latest</code> for these commands. Each demo starts a temporary local server. Inspect the handshake, protocol and capabilities, then find <code>calculate</code> and its <code>inputSchema</code>. Both commands follow pagination without calling any tools.</p>",
+          "<h2>先看服务提供了哪些工具</h2><p>准备好 Node.js 22.12+ 和 npm。如果本机装过旧版，请把下面的命令前缀换成 <code>npx mcp-test-lab@latest</code>。每条示例命令都会启动临时本地服务。先检查握手、协议和服务能力，再找到 <code>calculate</code> 的 <code>inputSchema</code>。两条命令都会自动翻页，不会调用工具。</p>",
+        ) +
+        command("npx mcp-test-lab inspect --demo --json") +
+        command("npx mcp-test-lab list tools --demo --json") +
+        t(
+          "<h2>Check 24 + 18</h2><p><code>call</code> validates the JSON arguments against the tool schema before sending a request. Use <code>--args -</code> for JSON on stdin. The timeout applies to each operation in milliseconds, from 1,000 to 300,000. A timeout cannot undo an action.</p>",
+          "<h2>验证 24 加 18 的结果</h2><p><code>call</code> 在发送请求前按工具 Schema 校验 JSON 参数。用 <code>--args -</code> 可从标准输入读取 JSON。<code>--timeout</code> 设置每次操作的超时，范围为 1,000 至 300,000 毫秒。超时无法撤销已经执行的操作。</p>",
+        ) +
+        command(calculate) +
+        t(
+          "<p>Expect <code>result.structuredContent.value</code> to equal <strong>42</strong>. With <code>--json</code>, stdout contains one JSON document even on failure. Optional <code>--progress</code> sends progress to stderr.</p><h2>Tell failures apart</h2><p>Try a deliberate JSON-RPC failure. HTTP returns 200, but the CLI reports <code>rpc_error</code> and exits 1. A tool returning <code>isError</code> instead produces <code>tool_error</code>.</p>",
+          "<p>检查 <code>result.structuredContent.value</code> 是否为 <strong>42</strong>。使用 <code>--json</code> 后，即使失败，标准输出也只包含一个 JSON 文档。加上 <code>--progress</code>，进度会写入标准错误流。</p><h2>区分不同的失败</h2><p>下面的示例故意触发 JSON-RPC 错误。虽然 HTTP 返回 200，CLI 仍会报告 <code>rpc_error</code> 并以 1 退出。工具返回 <code>isError</code> 时则会报告 <code>tool_error</code>。</p>",
+        ) +
+        command(
+          `npx mcp-test-lab call fail --demo --args '{"kind":"rpc"}' --json`,
+        ) +
+        t(
+          '<p>Exit 0 means success. Exit 1 signals an operation or assertion failure. Exit 2 signals invalid input, a schema mismatch or a setup failure. Run all six demo cases below, then <a href="../regression-testing/">add your own assertions to CI</a>.</p>',
+          '<p>退出码 0 表示成功，1 表示执行或断言失败，2 表示输入、Schema 校验或连接准备失败。运行下面六条示例用例，再<a href="../regression-testing/">把自己的断言加入 CI</a>。</p>',
+        ) +
+        command("npx mcp-test-lab cases --demo --json") +
+        t(
+          "<h2>Connect your server</h2><p>Try the bundled stdio profile, or replace the sample HTTP URL with your endpoint. Add <code>--sse</code> for legacy SSE. Review stdio profiles before use because even discovery starts the configured process.</p>",
+          "<h2>连接自己的服务</h2><p>可以试用内置的 stdio 配置，或把示例 HTTP 地址改为自己的端点。旧版 SSE 加上 <code>--sse</code>。使用 stdio 前先检查启动命令，仅查询工具列表也会启动该进程。</p>",
+        ) +
+        command("npx mcp-test-lab list tools --stdio lab-stdio --json") +
+        command(
+          "npx mcp-test-lab inspect --url http://127.0.0.1:3000/mcp --json",
+        ) +
+        t(
+          '<p>Set <code>MCP_LAB_BEARER</code> or <code>MCP_LAB_HEADERS</code> (a JSON object) through your secret manager. On <code>auth_error</code> the CLI never opens OAuth or retries the call. Keep sensitive results out of logs. Review side effects before replaying cases or using the <a href="https://github.com/cute-baobao/mcp-test-lab/blob/main/.agents/skills/mcp-test-lab/SKILL.md">coding agent skill</a>.</p>',
+          '<p>通过密钥管理器设置 <code>MCP_LAB_BEARER</code> 或 <code>MCP_LAB_HEADERS</code>（JSON 对象）。出现 <code>auth_error</code> 时，CLI 不会自动打开 OAuth 页面或重试调用。避免把敏感结果写入日志。重放用例或使用 <a href="https://github.com/cute-baobao/mcp-test-lab/blob/main/.agents/skills/mcp-test-lab/SKILL.md">AI 编程助手技能</a>前，先检查操作的副作用。</p>',
+        ),
+    },
     {
       slug: "quick-start",
       title: t(
-        "How to test an MCP server locally",
-        "如何在本地测试 MCP Server",
+        "Test an MCP server in the browser",
+        "用浏览器调试本地 MCP 服务",
       ),
       desc: t(
         "Make your first tool call and learn why HTTP 200 can still mean a failed operation.",
