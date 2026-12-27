@@ -42,14 +42,14 @@ npm run test:e2e
 
 ## Project layout · 项目结构
 
-| Path                                       | Responsibility / 职责                                                                      |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `main.jsx`, `ui/`, `style.css`             | Browser workspace, editor, schema validation and history / 工作台、编辑、校验及历史        |
-| `server.mjs`, `common.mjs`, `profiles.mjs` | Loopback API, connection boundaries and stdio allowlist / 本机 API、连接约束与本地命令配置 |
-| `mcp.mjs`                                  | MCP negotiation, transport, discovery and requests / MCP 协商、传输、目录与请求            |
-| `oauth.mjs`, `lab.mjs`, `daily.mjs`        | PKCE, token lifecycle and scheduled probes / 授权、令牌管理与定时探测                      |
-| `cases.mjs`, `examples/`, `demo.mjs`       | CLI, fixtures and local demo / 命令行、示例和本地服务                                      |
-| `test/`, `e2e/`                            | Node and browser scenarios / Node 与浏览器测试                                             |
+| Path                                                              | Responsibility / 职责                                                                      |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `main.jsx`, `ui/`, `style.css`                                    | Browser workspace, editor, schema validation and history / 工作台、编辑、校验及历史        |
+| `server.mjs`, `common.mjs`, `profiles.mjs`                        | Loopback API, connection boundaries and stdio allowlist / 本机 API、连接约束与本地命令配置 |
+| `mcp.mjs`                                                         | MCP negotiation, transport, discovery and requests / MCP 协商、传输、目录与请求            |
+| `oauth.mjs`, `lab.mjs`, `daily.mjs`                               | PKCE, token lifecycle and scheduled probes / 授权、令牌管理与定时探测                      |
+| `cli.mjs`, `cli-schema.mjs`, `cases.mjs`, `examples/`, `demo.mjs` | CLI, fixtures and local demo / 命令行、示例和本地服务                                      |
+| `test/`, `e2e/`                                                   | Node and browser scenarios / Node 与浏览器测试                                             |
 
 ## CI and npm releases · 自动检查与发布
 

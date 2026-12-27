@@ -1,7 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { Worker } from "node:worker_threads";
-import { check, connectionOptions, Notice, object } from "./common.mjs";
+import {
+  check,
+  connectionOptions,
+  Notice,
+  object,
+  isAuthStatus,
+} from "./common.mjs";
 import { installedProfiles, loadProfiles } from "./profiles.mjs";
 import { McpSession } from "./mcp.mjs";
 import { demoServer } from "./demo.mjs";
@@ -31,7 +37,11 @@ const help = (command) =>
 
 function parseJSON(text, message) {
   try {
-    return JSON.parse(text);
+    return JSON.parse(text, (_, value) => {
+      if (typeof value === "number" && !Number.isFinite(value))
+        throw new RangeError("Number outside JSON transport range.");
+      return value;
+    });
   } catch {
     throw new Notice(message);
   }
@@ -152,7 +162,7 @@ async function validate(schema, value, timeout) {
 }
 
 function outcome(report) {
-  if ([401, 403].includes(report.http)) return "auth_error";
+  if (isAuthStatus(report.http)) return "auth_error";
   if (report.kind === "error") return "transport_error";
   return report.kind;
 }
@@ -209,6 +219,7 @@ async function execute(command, v, peer) {
   const key = v.catalog ?? "tools";
   const catalog = await peer.catalog({
     only: key,
+    raw: true,
     timeout: v.timeout,
     strict: true,
   });
@@ -316,11 +327,11 @@ async function withTarget(command, v, installed) {
     if (phase === "input_error") throw e;
     if (e.report && e.report.kind !== "success") return requestError(e.report);
     const http = phase === "connect" ? peer?.status : undefined;
-    const kind = [401, 403].includes(http)
+    const kind = isAuthStatus(http)
       ? "auth_error"
       : e.code === "TIMEOUT"
         ? "timeout"
-        : Number.isInteger(e.code) && e.code < 0
+        : e.rpc
           ? "rpc_error"
           : "transport_error";
     return {

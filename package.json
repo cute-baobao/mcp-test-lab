@@ -1,14 +1,14 @@
 {
   "name": "mcp-test-lab",
-  "version": "2.0.0",
-  "description": "Local MCP inspector and testing client for tools, resources, prompts, JSON-RPC and OAuth over Streamable HTTP, SSE and stdio.",
+  "version": "2.1.0",
+  "description": "Local MCP CLI and browser inspector for coding agents, developers and CI. Discover tools, validate calls and run JSON regression tests over stdio, Streamable HTTP or SSE.",
   "license": "MIT",
   "author": "cute-baobao",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/cute-baobao/mcp-test-lab.git"
   },
-  "homepage": "https://github.com/cute-baobao/mcp-test-lab#readme",
+  "homepage": "https://cute-baobao.github.io/mcp-test-lab/",
   "bugs": "https://github.com/cute-baobao/mcp-test-lab/issues",
   "keywords": [
     "mcp",
@@ -22,6 +22,8 @@
     "streamable-http",
     "sse",
     "stdio",
+    "mcp-cli",
+    "regression-testing",
     "developer-tools"
   ],
   "type": "module",

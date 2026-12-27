@@ -201,7 +201,7 @@ try {
     );
   // Resolve the package bin the way npx does, from an isolated consumer project.
   async function json(...args) {
-    const { stdout, stderr } = await execute([
+    const { stdout } = await execute([
       npm,
       "exec",
       "--offline",
@@ -210,7 +210,7 @@ try {
       ...args,
       "--json",
     ]);
-    assert.equal(stderr.trim(), "");
+    // npm itself can print warnings. Direct bin tests check stderr separately.
     const output = JSON.parse(stdout);
     assert.equal(output.ok, true);
     return output.result;

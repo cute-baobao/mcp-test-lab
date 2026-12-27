@@ -5,7 +5,7 @@
 [![License MIT](https://img.shields.io/badge/license-MIT-007661)](https://github.com/cute-baobao/mcp-test-lab/blob/main/LICENSE)
 [![Node.js 22.12+](https://img.shields.io/badge/Node.js-22.12%2B-326c40)](https://nodejs.org/)
 
-**English** · [简体中文](https://github.com/cute-baobao/mcp-test-lab/blob/main/README.zh-CN.md) · [Quick start](#quick-start) · [Regression tests](#regression-tests) · [Contributing](https://github.com/cute-baobao/mcp-test-lab/blob/main/CONTRIBUTING.md)
+[Website](https://cute-baobao.github.io/mcp-test-lab/) · **English** · [简体中文](https://github.com/cute-baobao/mcp-test-lab/blob/main/README.zh-CN.md) · [Quick start](#quick-start) · [Regression tests](#regression-tests) · [Contributing](https://github.com/cute-baobao/mcp-test-lab/blob/main/CONTRIBUTING.md)
 
 A local, open-source **MCP CLI and optional browser inspector** for coding agents, developers and CI. Discover tools, check schemas, call a tool and replay JSON test cases. The built-in demo works without a model or API key.
 
@@ -13,7 +13,7 @@ A local, open-source **MCP CLI and optional browser inspector** for coding agent
 
 ### Headless CLI for agents and CI
 
-Use Node.js 22.12+ with npm. The CLI and dashboard share one package. **For this checkout before release**, run `npm ci` and replace `npx mcp-test-lab` with `node bin/mcp-test-lab.mjs`. For the package examples below, use a build whose `--help` lists `inspect`. See the [repository skill](.agents/skills/mcp-test-lab/SKILL.md) for the agent workflow.
+Use Node.js 22.12+ with npm. Headless discovery and tool calls require MCP Test Lab 2.1.0 or later. Use `npx mcp-test-lab@latest` if your local version is older. The CLI and dashboard share one package. See the [repository skill](https://github.com/cute-baobao/mcp-test-lab/blob/main/.agents/skills/mcp-test-lab/SKILL.md) for the agent workflow.
 
 ```sh
 npx mcp-test-lab inspect --demo --json
@@ -101,7 +101,7 @@ Open [127.0.0.1:47831](http://127.0.0.1:47831). Use **Open demo → calculate �
 - Set `operation` to `divide` and `b` to `0` for a tool error. Choose `fail` with `kind = rpc` for a JSON-RPC error. Try `wait` to inspect progress in **Events** or cancel an in-flight request.
 - Press **Ctrl/⌘ + Enter** in the editor to send. Switch languages or light/dark mode in the header. Press **Ctrl+C** in the terminal to stop the server.
 
-Use `--port` to change the port and `--no-open` to skip opening a browser. Use `@latest` to request the latest version or `@2.0.0` to pin it.
+Use `--port` to change the port and `--no-open` to skip opening a browser. Use `@latest` to request the latest version or `@2.1.0` to pin it.
 
 ```sh
 npx mcp-test-lab --port 47833 --no-open

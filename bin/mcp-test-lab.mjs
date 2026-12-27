@@ -41,6 +41,20 @@ async function main() {
     const { runCli } = await import("../cli.mjs");
     return runCli(args);
   }
+  if (args.includes("--json")) {
+    process.exitCode = 2;
+    console.log(
+      JSON.stringify({
+        command: null,
+        ok: false,
+        kind: "input_error",
+        error: {
+          message: "Expected inspect, list, call or cases before --json.",
+        },
+      }),
+    );
+    return;
+  }
   const { values } = parseArgs({
     args,
     options: {

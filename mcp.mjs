@@ -1,5 +1,6 @@
 import {
   Client,
+  ProtocolError,
   SSEClientTransport,
   StreamableHTTPClientTransport,
   UriTemplate,
@@ -98,7 +99,7 @@ function describeError(error, status, cancelled) {
       message: "Local command or working directory not found.",
     };
   return {
-    code: error?.code || "TRANSPORT_ERROR",
+    code: error?.code ?? "TRANSPORT_ERROR",
     message: "MCP request failed. Check the server, URL and transport.",
   };
 }
@@ -333,7 +334,10 @@ export class McpSession {
     } catch (e) {
       const err = describeError(e, this.status);
       await this.close();
-      throw Object.assign(new Notice(err.message), { code: err.code });
+      throw Object.assign(new Notice(err.message), {
+        code: e instanceof ProtocolError ? e.code : err.code,
+        rpc: e instanceof ProtocolError,
+      });
     } finally {
       this.connectSignal = undefined;
       clearTimeout(timer);
@@ -356,13 +360,16 @@ export class McpSession {
     if (this.active) this.active.controller.abort();
   }
 
-  async execute({
-    method,
-    params = {},
-    timeout = 30000,
-    notification = false,
-    progress = true,
-  }) {
+  async execute(
+    {
+      method,
+      params = {},
+      timeout = 30000,
+      notification = false,
+      progress = true,
+    },
+    { raw = false } = {},
+  ) {
     check(this.online, "Connection closed. Reconnect to continue.");
     check(!this.active, "Another request is in progress.");
     check(
@@ -433,20 +440,20 @@ export class McpSession {
     } finally {
       this.active = null;
     }
-    return {
-      kind,
-      ...this.clean({
-        time: Date.now(),
-        duration: Math.round(performance.now() - start),
-        http: active.status,
-        request: active.request,
-        response: active.response,
-        error,
-      }),
+    // Keep wire values intact for assertions, cursor handling and validation.
+    // Browser requests cannot set the separate, internal raw option.
+    const report = {
+      time: Date.now(),
+      duration: Math.round(performance.now() - start),
+      http: active.status,
+      request: active.request,
+      response: active.response,
+      error,
     };
+    return { kind, ...(raw ? report : this.clean(report)) };
   }
 
-  async catalog({ only, timeout = 15000, strict = false } = {}) {
+  async catalog({ only, timeout = 15000, strict = false, raw = false } = {}) {
     const result = {
       tools: [],
       resources: [],
@@ -460,11 +467,14 @@ export class McpSession {
       const seen = new Set();
       let cursor;
       do {
-        const call = await this.execute({
-          method,
-          params: cursor === undefined ? {} : { cursor },
-          timeout,
-        });
+        const call = await this.execute(
+          {
+            method,
+            params: cursor === undefined ? {} : { cursor },
+            timeout,
+          },
+          { raw: true },
+        );
         if (call.kind === "cancelled") throw new Notice("Request cancelled.");
         const page = call.response?.result;
         if (call.kind !== "success" || !Array.isArray(page?.[key])) {
@@ -511,7 +521,7 @@ export class McpSession {
         seen.add(cursor);
       } while (true);
     }
-    return result;
+    return raw ? result : this.clean(result);
   }
 }
 

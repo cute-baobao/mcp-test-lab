@@ -12,6 +12,7 @@ export const safe = (e) =>
     ? e.message
     : "Request failed. Check the URL, certificate and network.";
 export const object = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+export const isAuthStatus = (status) => status === 401 || status === 403;
 
 export function endpoint(value, { query = false } = {}) {
   const u = typeof value === "string" && URL.parse(value.trim());
@@ -95,6 +96,13 @@ export function scrub(value, secrets, { keys = false } = {}) {
     for (const s of values) {
       if (s === text) return "[redacted]";
       if (s.length >= 4) text = text.replaceAll(s, "[redacted]");
+      else
+        text = text.replaceAll(s, (match, index, original) =>
+          /[A-Za-z0-9]/.test(original[index - 1] ?? "") ||
+          /[A-Za-z0-9]/.test(original[index + s.length] ?? "")
+            ? match
+            : "[redacted]",
+        );
     }
     return text;
   }

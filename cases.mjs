@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
-import { Notice, object } from "./common.mjs";
+import { Notice, object, isAuthStatus } from "./common.mjs";
 
 const fields = z.record(z.string(), z.unknown());
 const caseSchema = z
@@ -21,7 +21,15 @@ const caseSchema = z
         kind: z
           .enum(["success", "rpc_error", "tool_error", "input_required"])
           .optional(),
-        equals: fields.optional(),
+        equals: fields
+          .refine((values) =>
+            Object.keys(values).every(
+              (path) =>
+                path === "" ||
+                (path.startsWith("/") && !/~(?![01])/.test(path)),
+            ),
+          )
+          .optional(),
       })
       .optional(),
   })
@@ -32,7 +40,6 @@ const suite = z.array(caseSchema).min(1).max(200);
 
 function lookup(value, pointer) {
   if (!pointer) return value;
-  if (!pointer.startsWith("/") || /~(?![01])/.test(pointer)) return undefined;
   for (const segment of pointer.slice(1).split("/")) {
     const key = segment.replaceAll("~1", "/").replaceAll("~0", "~");
     if ((!object(value) && !Array.isArray(value)) || !Object.hasOwn(value, key))
@@ -64,9 +71,9 @@ export async function runCases(
     const { name, expect = {}, ...request } = item;
     if (timeout !== undefined)
       request.timeout = Math.min(request.timeout ?? timeout, timeout);
-    const report = await mcp.execute(request);
+    const report = await mcp.execute(request, { raw: true });
     const reasons = [];
-    if ([401, 403].includes(report.http)) reasons.push("authentication failed");
+    if (isAuthStatus(report.http)) reasons.push("authentication failed");
     else if (report.kind !== (expect.kind || "success"))
       reasons.push("got " + report.kind);
     for (const [pointer, expected] of Object.entries(expect.equals || {})) {

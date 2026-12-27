@@ -47,7 +47,10 @@ async function cli(
   if (progress) assert.match(err, /^progress \d+\/\d+\s*$/);
   else assert.equal(err, "");
   const result = JSON.parse(out);
-  assert.equal(result.command, args[0]);
+  assert.equal(
+    result.command,
+    ["inspect", "call", "list", "cases"].includes(args[0]) ? args[0] : null,
+  );
   assert.equal(result.ok, exit === 0);
   return result;
 }
@@ -87,6 +90,11 @@ test("invalid input, tool errors, JSON-RPC errors and timeouts are distinct", as
       "input_error",
     ],
     [["call", "echo", "--args", "[]"], 2, "input_error"],
+    [
+      ["call", "echo", "--args", '{"message":"x","metadata":{"count":1e999}}'],
+      2,
+      "input_error",
+    ],
     [
       ["call", "calculate", "--args", '{"a":24,"operation":"no","b":18}'],
       2,
@@ -352,4 +360,97 @@ test("stdio profile secrets and subprocess stderr never reach CLI output", async
     { input: JSON.stringify({ message: env.FIXTURE_SECRET }) },
   );
   assert.equal(result.structuredContent.message, "[redacted]");
+});
+
+test("invalid commands always return one JSON diagnostic without echoing argv", async () => {
+  const r = await cli(["synthetic-input-value", "--demo"], 2);
+  assert.equal(r.command, null);
+  assert.equal(r.kind, "input_error");
+});
+
+test("redaction never changes pagination, schema validation or case comparisons", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "lab-overlap-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, "profiles.json"),
+    suite = join(dir, "suite.json");
+  const script = fileURLToPath(
+    new URL("../examples/stdio.mjs", import.meta.url),
+  );
+  const env = { MODE: "add", CURSOR: "page-2", SECRET: "abc" };
+  await writeFile(
+    file,
+    JSON.stringify({
+      mcpServers: {
+        fixture: { command: process.execPath, args: [script], env },
+      },
+    }),
+  );
+  const target = ["--stdio", "fixture", "--config", file];
+  const call = await cli(["call", "calculate", ...target, "--args", calc]);
+  assert.equal(call.result.structuredContent.value, 42);
+  const echo = await cli([
+    "call",
+    "echo",
+    ...target,
+    "--args",
+    '{"message":"Bearer abc"}',
+  ]);
+  assert.doesNotMatch(JSON.stringify(echo), /abc/);
+  const item = {
+    method: "tools/call",
+    params: { name: "echo", arguments: { message: "add" } },
+  };
+  await writeFile(
+    suite,
+    JSON.stringify(
+      ["add", "[redacted]"].map((text) => ({
+        ...item,
+        expect: { equals: { "/result/content/0/text": text } },
+      })),
+    ),
+  );
+  const result = await cli(["cases", suite, ...target], 1);
+  assert.deepEqual(
+    result.result.cases.map((x) => x.ok),
+    [true, false],
+  );
+  assert.equal(result.kind, "assertion_failed");
+});
+
+test("overflow and invalid assertion paths fail before suite execution", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "lab-cases-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, "cases.json");
+  for (const raw of [
+    '[{"method":"tools/call","params":{"n":1e999}}]',
+    '[{"method":"tools/list","expect":{"equals":{"result":0}}}]',
+  ]) {
+    await writeFile(path, raw);
+    assert.equal((await cli(["cases", path, "--demo"], 2)).kind, "input_error");
+  }
+});
+
+test("handshake errors use JSON-RPC type, including code zero and positive codes", async (t) => {
+  const url = await local(t, async (req, res) => {
+    if (req.method !== "POST") return res.writeHead(405).end();
+    const { id } = await message(req);
+    res.writeHead(200, { "content-type": "application/json" }).end(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id,
+        error: {
+          code: Number(req.url.slice(1)),
+          message: "synthetic-private-value",
+        },
+      }),
+    );
+  });
+  for (const code of [0, 4001]) {
+    const r = await cli(
+      ["inspect", "--url", url + "/" + code, "--protocol", "legacy"],
+      2,
+    );
+    assert.equal(r.kind, "rpc_error");
+    assert.equal(r.error.code, code);
+  }
 });

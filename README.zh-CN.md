@@ -5,7 +5,7 @@
 [![MIT 许可证](https://img.shields.io/badge/license-MIT-007661)](LICENSE)
 [![Node.js 22.12+](https://img.shields.io/badge/Node.js-22.12%2B-326c40)](https://nodejs.org/)
 
-[English](README.md) · **简体中文** · [快速开始](#快速开始) · [回归测试](#回归测试) · [参与贡献](CONTRIBUTING.md)
+[中文官网](https://cute-baobao.github.io/mcp-test-lab/zh/) · [English](https://github.com/cute-baobao/mcp-test-lab/blob/main/README.md) · **简体中文** · [快速开始](#快速开始) · [回归测试](#回归测试) · [参与贡献](CONTRIBUTING.md)
 
 面向 AI 编程助手、开发者和 CI 的本地开源 **MCP 命令行测试工具**，也提供可选的浏览器调试台。发现工具、检查 Schema、发起调用，再用 JSON 用例做回归测试。内置示例无需模型或 API 密钥。
 
@@ -13,7 +13,7 @@
 
 ### 面向 Agent 和 CI 的无界面 CLI
 
-需要 Node.js 22.12+ 和 npm。命令行和调试台共用一个包。**在这次改动发布前**，请在当前仓库运行 `npm ci`，把下方命令的 `npx mcp-test-lab` 换成 `node bin/mcp-test-lab.mjs`。使用安装包时，请确认 `--help` 已列出 `inspect`。AI 编程助手可以参考[仓库内的 Skill](.agents/skills/mcp-test-lab/SKILL.md)。
+需要 Node.js 22.12+ 和 npm。MCP Test Lab 从 2.1.0 起支持无界面发现和工具调用。若本地安装了旧版，可使用 `npx mcp-test-lab@latest`。命令行和调试台共用一个包。AI 编程助手可以参考[仓库内的 Skill](https://github.com/cute-baobao/mcp-test-lab/blob/main/.agents/skills/mcp-test-lab/SKILL.md)。
 
 ```sh
 npx mcp-test-lab inspect --demo --json
@@ -101,7 +101,7 @@ npx mcp-test-lab
 - 将 `operation` 改为 `divide`、`b` 改为 `0`，可以看到工具错误。选择 `fail` 并将 `kind` 改为 `rpc`，可以看到 JSON-RPC 错误。运行 `wait`，可在**事件**中查看进度，或中途取消。
 - 在编辑器按 **Ctrl/⌘ + Enter** 发送请求。右上角可切换中英文或明暗主题。在终端按 **Ctrl+C** 停止服务。
 
-用 `--port` 指定端口，用 `--no-open` 关闭自动打开浏览器。使用 `@latest` 获取最新版，或使用 `@2.0.0` 固定版本。
+用 `--port` 指定端口，用 `--no-open` 关闭自动打开浏览器。使用 `@latest` 获取最新版，或使用 `@2.1.0` 固定版本。
 
 ```sh
 npx mcp-test-lab --port 47833 --no-open
